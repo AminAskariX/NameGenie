@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QCryptographicHash>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -169,6 +170,27 @@ private slots:
         QVERIFY(!error.isEmpty());
         QVERIFY(dir.exists("a.txt"));
         QVERIFY(!dir.exists("xa.txt"));
+    }
+    void recoverFinalizedFile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("xa.txt")));
+        const QString journal = dir.filePath(".namegenie-recovery.json");
+        QFile f(journal);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        const QString digest = QString::fromLatin1(QCryptographicHash::hash(QByteArray("sample"), QCryptographicHash::Sha256).toHex());
+        QJsonObject entry{{"original", "a.txt"}, {"target", "xa.txt"},
+            {"temporary", ".namegenie-12345678-1234-1234-1234-123456789abc.tmp"}, {"sha256", digest}};
+        QJsonObject root{{"schemaVersion", 1}, {"folder", dir.absolutePath()}, {"entries", QJsonArray{entry}}};
+        QVERIFY(f.write(QJsonDocument(root).toJson()) > 0);
+        f.close();
+        FileRenamer r(tmp.path());
+        QString error;
+        QVERIFY2(r.recoverStagedFiles(&error), qPrintable(error));
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(!dir.exists("xa.txt"));
+        QVERIFY(!QFile::exists(journal));
     }
     void occupiedDirectory() {
         QTemporaryDir tmp;
