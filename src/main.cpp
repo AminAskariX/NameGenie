@@ -63,7 +63,7 @@ int main(int argc, char *argv[]) {
     auto *exportHistory = toolbar->addAction("خروجی تاریخچه JSON");
     auto *importHistory = toolbar->addAction("ورود تاریخچه JSON");
     auto *inspectRecovery = toolbar->addAction("بررسی بازیابی");
-    auto *recover = toolbar->addAction("بازگردانی فایل‌های موقت");
+    auto *recover = toolbar->addAction("بازیابی عملیات ناقص");
     undo->setShortcut(QKeySequence::Undo);
     redo->setShortcut(QKeySequence::Redo);
     auto refreshHistory = [&]() {
@@ -88,7 +88,7 @@ int main(int argc, char *argv[]) {
     };
     QObject::connect(recover, &QAction::triggered, [&]() {
         if (!renamer) return;
-        if (QMessageBox::question(&window, "NameGenie", "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های موقت معتبر به نام اولیه بازمی‌گردند؛ گزارش فقط پس از اعتبارسنجی نهایی حذف می‌شود. ادامه؟") != QMessageBox::Yes) return;
+        if (QMessageBox::question(&window, "NameGenie", "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های موقت و نهایی معتبر به نام اولیه بازمی‌گردند؛ گزارش فقط پس از اعتبارسنجی نهایی حذف می‌شود. ادامه؟") != QMessageBox::Yes) return;
         QString error;
         if (!renamer->recoverStagedFiles(&error))
             QMessageBox::warning(&window, "NameGenie", error);
