@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QCryptographicHash>
+#include <QFile>
 
 static QByteArray fingerprint(const QString &path) {
     QFile file(path);
@@ -13,7 +14,6 @@ static QByteArray fingerprint(const QString &path) {
     if (!hash.addData(&file)) return {};
     return hash.result();
 }
-#include <QFile>
 #include <QFileInfo>
 #include <QSet>
 #include <QUuid>
@@ -302,4 +302,59 @@ bool FileRenamer::restoreSnapshot(const QByteArray &data, QString *error) {
     undoStack = importedUndo;
     redoStack = importedRedo;
     return true;
+}
+
+QStringList FileRenamer::inspectRecovery(QString *error) const {
+    if (error) error->clear();
+    QDir dir(folderPath);
+    const QString path = dir.filePath(".namegenie-recovery.json");
+    auto fail = [&]() -> QStringList {
+        if (error) *error = QStringLiteral("گزارش بازیابی نامعتبر یا غیرقابل خواندن است.");
+        return {};
+    };
+    QFile file(path);
+    if (QFileInfo(path).isSymLink() || !file.open(QIODevice::ReadOnly) ||
+        file.size() > 16 * 1024 * 1024) return fail();
+    QJsonParseError parse;
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &parse);
+    if (parse.error != QJsonParseError::NoError || !doc.isObject()) return fail();
+    const auto root = doc.object();
+    if (root.value("schemaVersion").toInt() != 1 ||
+        root.value("folder").toString() != dir.absolutePath() ||
+        !root.value("entries").isArray()) return fail();
+    const auto entries = root.value("entries").toArray();
+    if (entries.isEmpty() || entries.size() > 10000) return fail();
+    QStringList report;
+    QSet<QString> temps;
+    const QRegularExpression invalid(QStringLiteral(R"([/\\:*?"<>|\x00-\x1f])"));
+    const QRegularExpression temporaryPattern(QStringLiteral(R"(^\.namegenie-[0-9a-fA-F-]{36}\.tmp$)"));
+    const QRegularExpression hexPattern("^[0-9a-fA-F]{64}$");
+    for (const auto &entry : entries) {
+        if (!entry.isObject()) return fail();
+        const auto obj = entry.toObject();
+        const QString original = obj.value("original").toString();
+        const QString target = obj.value("target").toString();
+        const QString temporary = obj.value("temporary").toString();
+        const QString hex = obj.value("sha256").toString();
+        for (const auto &name : {original, target}) {
+            if (name.isEmpty() || name == "." || name == ".." ||
+                name.endsWith('.') || name.endsWith(' ') || invalid.match(name).hasMatch()) return fail();
+        }
+        if (!temporaryPattern.match(temporary).hasMatch() || temps.contains(temporary.toCaseFolded()) ||
+            !hexPattern.match(hex).hasMatch()) return fail();
+        temps.insert(temporary.toCaseFolded());
+        const auto digest = QByteArray::fromHex(hex.toLatin1());
+        QStringList matches;
+        for (const auto &name : {original, temporary, target}) {
+            const QFileInfo info(dir.filePath(name));
+            if (info.isFile() && !info.isSymLink() && fingerprint(info.absoluteFilePath()) == digest)
+                matches << name;
+        }
+        matches.removeDuplicates();
+        report << QStringLiteral("%1 → %2 | %3").arg(original, target,
+            matches.size() == 1 ? matches.first() :
+            matches.isEmpty() ? QStringLiteral("یافت نشد یا تغییر کرده") :
+            QStringLiteral("مبهم: %1").arg(matches.join(", ")));
+    }
+    return report;
 }
