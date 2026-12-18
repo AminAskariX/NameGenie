@@ -28,16 +28,22 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
         if (error) *error = QStringLiteral("پوشه در دسترس یا قابل نوشتن نیست.");
         return {};
     }
-    QStringList names = dir.entryList(filter.trimmed().isEmpty() ? QStringList{QStringLiteral("*")} : filter.split(';', Qt::SkipEmptyParts), QDir::Files | QDir::NoSymLinks, QDir::Name);
+    QStringList filters;
+    for (const auto &part : filter.split(';', Qt::SkipEmptyParts))
+        if (!part.trimmed().isEmpty()) filters << part.trimmed();
+    if (filters.isEmpty()) filters << QStringLiteral("*");
+    QStringList names = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Name);
     if (!ascending) std::reverse(names.begin(), names.end());
     if (names.isEmpty()) {
         if (error) *error = QStringLiteral("فایلی برای تغییر نام پیدا نشد.");
         return {};
     }
     QVector<Change> changes;
-    QSet<QString> targets, sources, occupied;
-    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) occupied.insert(entry.toCaseFolded());
-    for (const auto &name : names) sources.insert(name.toCaseFolded());
+    QSet<QString> targets, sources;
+    for (const auto &name : names) sources.insert(name);
+    QSet<QString> blocked;
+    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        if (!sources.contains(entry)) blocked.insert(entry.toCaseFolded());
     for (int i = 0; i < names.size(); ++i) {
         const QString name = names.at(i);
         const QString extension = QFileInfo(name).suffix();
@@ -61,12 +67,12 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
             target.contains('*') || target.contains('?') || target.contains('"') ||
             target.contains('<') || target.contains('>') || target.contains('|') ||
             target.endsWith(' ') || target.endsWith('.') ||
-            targets.contains(key) || (occupied.contains(key) && !sources.contains(key))) {
+            targets.contains(key) || blocked.contains(key)) {
             if (error) *error = QStringLiteral("نام مقصد نامعتبر یا تکراری است: %1").arg(target);
             return {};
         }
         targets.insert(key);
-        changes.append({name, target, QString()});
+        if (name != target) changes.append({name, target, QString()});
     }
     return changes;
 }
