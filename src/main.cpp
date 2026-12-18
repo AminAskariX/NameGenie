@@ -81,7 +81,6 @@ int main(int argc, char *argv[]) {
         QString error;
         if (!(reverse ? renamer->undo(&error) : renamer->redo(&error)))
             QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? "عملیاتی موجود نیست." : error);
-        else persist();
         preview.clear();
         ui.previewList->clear();
         refreshHistory();
@@ -143,6 +142,9 @@ int main(int argc, char *argv[]) {
         if (!path.isEmpty()) {
             activeFolder = QDir(path).absolutePath();
             renamer.reset(new FileRenamer(activeFolder));
+            if (storageReady) renamer->setHistoryCommit([&](const QByteArray &snapshot, QString *error) {
+                return store.save(activeFolder, snapshot, error);
+            });
             if (storageReady) {
                 QByteArray snapshot;
                 QString error;
@@ -191,7 +193,7 @@ int main(int argc, char *argv[]) {
             return;
         }
         if (!renamer->applyChanges(&error)) QMessageBox::warning(&window, "NameGenie", error);
-        else { persist(); QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد."); }
+        else QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد.");
         refreshHistory();
         preview.clear();
         ui.previewList->clear();
