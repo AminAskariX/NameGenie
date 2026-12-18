@@ -15,6 +15,8 @@ public:
     bool applyChanges(QString *error = nullptr);
     bool undo(QString *error = nullptr);
     bool redo(QString *error = nullptr);
+    QByteArray historySnapshot() const;
+    bool restoreSnapshot(const QByteArray &data, QString *error = nullptr);
     bool importHistory(const QString &path, QString *error = nullptr);
     bool exportHistory(const QString &path, QString *error = nullptr) const;
     bool canUndo() const { return !undoStack.isEmpty(); }
