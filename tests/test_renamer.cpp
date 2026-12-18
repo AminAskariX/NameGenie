@@ -155,6 +155,21 @@ private slots:
         QVERIFY(!r.importHistory(path, &error));
         QVERIFY(!r.canUndo());
     }
+    void unresolvedJournalBlocksRename() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        QVERIFY(create(dir.filePath(".namegenie-recovery.json")));
+        FileRenamer r(tmp.path());
+        r.setPrefix("x");
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(!dir.exists("xa.txt"));
+    }
     void occupiedDirectory() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
