@@ -1,12 +1,14 @@
 #ifndef FILERENAMER_H
 #define FILERENAMER_H
 #include <QString>
+#include <functional>
 #include <QByteArray>
 #include <QStringList>
 #include <QVector>
 class FileRenamer {
 public:
     explicit FileRenamer(const QString &folderPath);
+    void setHistoryCommit(std::function<bool(const QByteArray &, QString *)> callback) { historyCommit = callback; }
     void setPrefix(const QString &value);
     void setSuffix(const QString &value);
     void setNumbering(bool ascending);
@@ -26,6 +28,8 @@ public:
 private:
     struct Change { QString original; QString target; QString temporary; QByteArray digest; };
     QVector<QVector<Change>> undoStack, redoStack;
+    std::function<bool(const QByteArray &, QString *)> historyCommit;
+    bool finishHistory(QString *error);
     bool execute(QVector<Change> changes, QString *error) const;
     QVector<Change> plan(QString *error) const;
     QString folderPath, prefix, suffix;
