@@ -31,6 +31,7 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 | Persian normalization | Convert Arabic Yeh, Kaf and Arabic-Indic digits to Persian forms |
 | Preview | Review proposed names before confirmation |
 | Safety | Reject invalid names, duplicate targets and occupied unselected destinations |
+| Undo / Redo | Multi-step session history with keyboard shortcuts and destination checks |
 | Rollback | Two-stage rename with best-effort restoration on failure |
 | Extension preservation | Retain the original final extension |
 
@@ -75,7 +76,7 @@ After merging into main, successful regression tests, Windows packaging and SHA-
 
 ### Safety and limitations
 
-Back up important files. Rollback is best effort, not persistent undo or crash recovery. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
+Back up important files. Rollback is best effort. Undo/redo is available within the current folder session; selecting another folder or closing the app clears history. File identity is not verified against external replacement. Persistent history and crash recovery are not implemented. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
 
 ### Repository structure
 
@@ -94,7 +95,8 @@ Back up important files. Rollback is best effort, not persistent undo or crash r
 - [x] Portable build and installer configuration
 - [x] Regression test suite and automatic beta release configuration
 - [ ] Verified Windows packages and successful CI execution
-- [ ] Persistent undo/redo and operation history
+- [x] Session undo/redo and keyboard shortcuts
+- [ ] Persistent operation history and crash recovery
 - [ ] Bilingual UI, light/dark themes and interactive preview
 - [ ] Presets, recursive processing, metadata and CLI
 
@@ -118,6 +120,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 | اصلاح نویسه‌های فارسی | تبدیل ی، ک و اعداد عربی به معادل فارسی |
 | پیش‌نمایش | بررسی نام پیشنهادی قبل از تأیید |
 | ایمنی | تشخیص نام نامعتبر، مقصد تکراری و تداخل با فایل‌های انتخاب‌نشده |
+| Undo / Redo | تاریخچه چندمرحله‌ای نشست با میان‌بر و بررسی مقصد |
 | بازگردانی خطا | تغییر نام دومرحله‌ای و تلاش برای بازگردانی در صورت شکست |
 | حفظ پسوند | حفظ آخرین پسوند اصلی فایل |
 
@@ -153,7 +156,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### امنیت و محدودیت‌ها
 
-از فایل‌های مهم نسخه پشتیبان تهیه کنید. بازگردانی فعلی تضمین بازیابی پس از قطع برق یا بسته‌شدن برنامه نیست. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. Undo/Redo در نشست فعلی پوشه در دسترس است؛ تغییر پوشه یا بستن برنامه تاریخچه را پاک می‌کند. هویت فایل در برابر جایگزینی خارجی بررسی نمی‌شود و بازیابی پس از قطع برق هنوز پیاده‌سازی نشده است. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
 
 ### نقشه راه
 
@@ -162,7 +165,8 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 - [x] پیکربندی ساخت پرتابل و نصب‌کننده
 - [x] مجموعه تست‌های رگرسیون و تنظیم انتشار خودکار بتا
 - [ ] تأیید بسته‌های ویندوز و اجرای موفق CI
-- [ ] تاریخچه و بازگردانی پایدار عملیات
+- [x] بازگردانی و اجرای مجدد در نشست فعلی
+- [ ] تاریخچه دائمی و بازیابی پس از خرابی
 - [ ] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
 - [ ] الگوهای آماده، زیرپوشه‌ها، متادیتا و خط فرمان
 
