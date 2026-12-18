@@ -11,11 +11,28 @@
 #include <QToolBar>
 #include <QKeySequence>
 #include "FileRenamer.h"
+#include "HistoryStore.h"
+#include <QStandardPaths>
+#include <QDir>
+#include <QLockFile>
 #include "ui_NameGenie.h"
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
+    app.setApplicationName("NameGenie");
     QMainWindow window;
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    QDir().mkpath(dataDir);
+    QLockFile lock(QDir(dataDir).filePath("history.lock"));
+    if (!lock.tryLock(0)) {
+        QMessageBox::warning(nullptr, "NameGenie", "نمونه دیگری از برنامه فعال است یا مسیر داده در دسترس نیست.");
+        return 1;
+    }
+    HistoryStore store(QDir(dataDir).filePath("history.sqlite"));
+    QString storageError;
+    const bool storageReady = store.open(&storageError);
+    if (!storageReady) QMessageBox::warning(&window, "NameGenie", "ذخیره خودکار تاریخچه در دسترس نیست: " + storageError);
+    QString activeFolder;
     Ui::MainWindow ui;
     ui.setupUi(&window);
     auto *form = new QFormLayout;
@@ -33,6 +50,12 @@ int main(int argc, char *argv[]) {
     window.resize(900, 850);
     std::unique_ptr<FileRenamer> renamer;
     QStringList preview;
+    auto persist = [&]() {
+        if (!storageReady || !renamer) return;
+        QString error;
+        if (!store.save(activeFolder, renamer->historySnapshot(), &error))
+            QMessageBox::warning(&window, "NameGenie", "عملیات انجام شد اما ذخیره تاریخچه ناموفق بود؛ خروجی دستی بگیرید: " + error);
+    };
     auto *toolbar = window.addToolBar("تاریخچه عملیات");
     auto *undo = toolbar->addAction("بازگردانی");
     auto *redo = toolbar->addAction("اجرای مجدد");
@@ -53,6 +76,7 @@ int main(int argc, char *argv[]) {
         QString error;
         if (!(reverse ? renamer->undo(&error) : renamer->redo(&error)))
             QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? "عملیاتی موجود نیست." : error);
+        else persist();
         preview.clear();
         ui.previewList->clear();
         refreshHistory();
@@ -70,6 +94,7 @@ int main(int argc, char *argv[]) {
         preview.clear();
         ui.previewList->clear();
         refreshHistory();
+        persist();
         QMessageBox::information(&window, "NameGenie", "تاریخچه بارگذاری شد.");
     });
     QObject::connect(exportHistory, &QAction::triggered, [&]() {
@@ -86,7 +111,15 @@ int main(int argc, char *argv[]) {
     QObject::connect(ui.selectFolderButton, &QPushButton::clicked, [&]() {
         const QString path = QFileDialog::getExistingDirectory(&window, "انتخاب پوشه");
         if (!path.isEmpty()) {
-            renamer.reset(new FileRenamer(path));
+            activeFolder = QDir(path).absolutePath();
+            renamer.reset(new FileRenamer(activeFolder));
+            if (storageReady) {
+                QByteArray snapshot;
+                QString error;
+                if (!store.load(activeFolder, snapshot, &error) ||
+                    (!snapshot.isEmpty() && !renamer->restoreSnapshot(snapshot, &error)))
+                    QMessageBox::warning(&window, "NameGenie", "بازیابی تاریخچه ناموفق بود: " + error);
+            }
             refreshHistory();
             preview.clear();
             ui.previewList->clear();
@@ -125,7 +158,7 @@ int main(int argc, char *argv[]) {
             return;
         }
         if (!renamer->applyChanges(&error)) QMessageBox::warning(&window, "NameGenie", error);
-        else QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد.");
+        else { persist(); QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد."); }
         refreshHistory();
         preview.clear();
         ui.previewList->clear();
