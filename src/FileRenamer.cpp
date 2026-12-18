@@ -358,3 +358,72 @@ QStringList FileRenamer::inspectRecovery(QString *error) const {
     }
     return report;
 }
+
+bool FileRenamer::recoverStagedFiles(QString *error) {
+    QString inspectionError;
+    if (inspectRecovery(&inspectionError).isEmpty() || !inspectionError.isEmpty()) {
+        if (error) *error = inspectionError;
+        return false;
+    }
+    auto fail = [&](const QString &message) {
+        if (error) *error = message;
+        return false;
+    };
+    QDir dir(folderPath);
+    const QString path = dir.filePath(".namegenie-recovery.json");
+    QFile file(path);
+    if (QFileInfo(path).isSymLink() || !file.open(QIODevice::ReadOnly) ||
+        file.size() > 16 * 1024 * 1024)
+        return fail(QStringLiteral("Cannot read recovery manifest"));
+    const auto root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    if (root.value("schemaVersion").toInt() != 1 || root.value("folder").toString() != dir.absolutePath())
+        return fail(QStringLiteral("Invalid recovery manifest"));
+    const auto entries = root.value("entries").toArray();
+    if (entries.isEmpty() || entries.size() > 10000)
+        return fail(QStringLiteral("Invalid recovery entries"));
+    const QRegularExpression invalid(QStringLiteral(R"([/\\:*?"<>|\x00-\x1f])"));
+    const QRegularExpression reserved(QStringLiteral(R"(^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$))"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression temporaryPattern(QStringLiteral(R"(^\.namegenie-[0-9a-fA-F-]{36}\.tmp$)"));
+    const QRegularExpression hexPattern("^[0-9a-fA-F]{64}$");
+    QVector<Change> pending;
+    QSet<QString> originals, targets, temps, occupied;
+    for (const auto &name : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        occupied.insert(name.toCaseFolded());
+    for (const auto &entry : entries) {
+        const auto obj = entry.toObject();
+        Change c{obj.value("original").toString(), obj.value("target").toString(), obj.value("temporary").toString(), {}};
+        const auto hex = obj.value("sha256").toString();
+        for (const auto &name : {c.original, c.target})
+            if (name.isEmpty() || name.endsWith('.') || name.endsWith(' ') ||
+                invalid.match(name).hasMatch() || reserved.match(name).hasMatch() ||
+                name.startsWith(".namegenie-", Qt::CaseInsensitive))
+                return fail(QStringLiteral("Unsafe recovery filename"));
+        if (!temporaryPattern.match(c.temporary).hasMatch() || !hexPattern.match(hex).hasMatch() ||
+            originals.contains(c.original.toCaseFolded()) || targets.contains(c.target.toCaseFolded()) ||
+            temps.contains(c.temporary.toCaseFolded()))
+            return fail(QStringLiteral("Invalid or duplicate recovery entry"));
+        originals.insert(c.original.toCaseFolded());
+        targets.insert(c.target.toCaseFolded());
+        temps.insert(c.temporary.toCaseFolded());
+        c.digest = QByteArray::fromHex(hex.toLatin1());
+        const QFileInfo original(dir.filePath(c.original)), temp(dir.filePath(c.temporary));
+        if (occupied.contains(c.target.toCaseFolded()) && c.target.toCaseFolded() != c.original.toCaseFolded())
+            return fail(QStringLiteral("Final destination exists; manual inspection required"));
+        if (original.isFile() && !original.isSymLink() && fingerprint(original.absoluteFilePath()) == c.digest &&
+            !occupied.contains(c.temporary.toCaseFolded())) continue;
+        if (occupied.contains(c.original.toCaseFolded()) || !temp.isFile() || temp.isSymLink() ||
+            fingerprint(temp.absoluteFilePath()) != c.digest)
+            return fail(QStringLiteral("Ambiguous recovery state; no files changed"));
+        pending.append(c);
+    }
+    for (const auto &c : pending) {
+        const QFileInfo temp(dir.filePath(c.temporary));
+        if (!temp.isFile() || temp.isSymLink() || fingerprint(temp.absoluteFilePath()) != c.digest ||
+            !QFile::rename(temp.absoluteFilePath(), dir.filePath(c.original)))
+            return fail(QStringLiteral("Recovery interrupted; manifest retained for inspection"));
+    }
+    // Keep the manifest until history reconciliation is explicitly implemented.
+    if (error) error->clear();
+    return true;
+}
