@@ -180,8 +180,7 @@ rollback:
     return false;
 }
 
-bool FileRenamer::exportHistory(const QString &path, QString *error) const {
-    if (error) error->clear();
+QByteArray FileRenamer::historySnapshot() const {
     auto encode = [](const QVector<QVector<Change>> &stack) {
         QJsonArray batches;
         for (const auto &batch : stack) {
@@ -203,13 +202,18 @@ bool FileRenamer::exportHistory(const QString &path, QString *error) const {
         {"undo", encode(undoStack)},
         {"redo", encode(redoStack)}
     };
+    return QJsonDocument(root).toJson();
+}
+
+bool FileRenamer::exportHistory(const QString &path, QString *error) const {
+    if (error) error->clear();
     if (QFileInfo::exists(path) || QFileInfo(path).isSymLink()) {
         if (error) *error = QStringLiteral("برای گزارش یک نام جدید انتخاب کنید.");
         return false;
     }
     QSaveFile file(path);
     file.setDirectWriteFallback(false);
-    const QByteArray data = QJsonDocument(root).toJson();
+    const QByteArray data = historySnapshot();
     if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
         if (error) *error = file.errorString();
         return false;
@@ -218,15 +222,23 @@ bool FileRenamer::exportHistory(const QString &path, QString *error) const {
 }
 
 bool FileRenamer::importHistory(const QString &path, QString *error) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) {
+        if (error) *error = QStringLiteral("Cannot read history report");
+        return false;
+    }
+    return restoreSnapshot(file.readAll(), error);
+}
+
+bool FileRenamer::restoreSnapshot(const QByteArray &data, QString *error) {
     if (error) error->clear();
     auto fail = [&]() {
         if (error) *error = QStringLiteral("گزارش نامعتبر است یا به پوشه دیگری تعلق دارد.");
         return false;
     };
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) return fail();
+    if (data.size() > 16 * 1024 * 1024) return fail();
     QJsonParseError parse;
-    const auto doc = QJsonDocument::fromJson(file.readAll(), &parse);
+    const auto doc = QJsonDocument::fromJson(data, &parse);
     if (parse.error != QJsonParseError::NoError || !doc.isObject()) return fail();
     const auto root = doc.object();
     if (root.value("schemaVersion").toInt() != 1 ||
