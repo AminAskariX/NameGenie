@@ -76,7 +76,7 @@ After merging into main, successful regression tests, Windows packaging and SHA-
 
 ### Safety and limitations
 
-Back up important files. Rollback is best effort. Undo/redo is available within the current folder session; selecting another folder or closing the app clears history. File identity is not verified against external replacement. Persistent history and crash recovery are not implemented. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
+Back up important files. Rollback is best effort. Undo/redo is available within the current folder session; selecting another folder or closing the app clears history. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Persistent history and crash recovery are not implemented. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
 
 ### Repository structure
 
@@ -156,7 +156,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### امنیت و محدودیت‌ها
 
-از فایل‌های مهم نسخه پشتیبان تهیه کنید. Undo/Redo در نشست فعلی پوشه در دسترس است؛ تغییر پوشه یا بستن برنامه تاریخچه را پاک می‌کند. هویت فایل در برابر جایگزینی خارجی بررسی نمی‌شود و بازیابی پس از قطع برق هنوز پیاده‌سازی نشده است. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. Undo/Redo در نشست فعلی پوشه در دسترس است؛ تغییر پوشه یا بستن برنامه تاریخچه را پاک می‌کند. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد و بازیابی پس از قطع برق هنوز پیاده‌سازی نشده است. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
 
 ### نقشه راه
 
