@@ -14,6 +14,7 @@
 #include "HistoryStore.h"
 #include <QStandardPaths>
 #include <QDir>
+#include <QFileInfo>
 #include <QLockFile>
 #include "ui_NameGenie.h"
 
@@ -124,6 +125,9 @@ int main(int argc, char *argv[]) {
             preview.clear();
             ui.previewList->clear();
             ui.selectFolderButton->setText(path);
+            const QFileInfo recovery(QDir(activeFolder).filePath(".namegenie-recovery.json"));
+            if (recovery.exists() || recovery.isSymLink())
+                QMessageBox::warning(&window, "NameGenie", "گزارش عملیات ناقص در پوشه وجود دارد. قبل از تغییر نام، فایل‌های اصلی و موقت را بررسی کنید. گزارش را بدون بررسی حذف نکنید.");
         }
     });
     auto configure = [&]() {
