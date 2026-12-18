@@ -133,6 +133,11 @@ bool FileRenamer::redo(QString *error) {
 bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
     if (error) error->clear();
     QDir dir(folderPath);
+    const QString journalPath = dir.filePath(".namegenie-recovery.json");
+    if (QFileInfo::exists(journalPath) || QFileInfo(journalPath).isSymLink()) {
+        if (error) *error = QStringLiteral("گزارش عملیات ناقص وجود دارد؛ قبل از ادامه آن را بررسی کنید.");
+        return false;
+    }
     QSet<QString> sources, targets;
     for (const auto &change : changes) {
         const QFileInfo info(dir.filePath(change.original));
@@ -156,11 +161,28 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         }
         targets.insert(key);
     }
-    int staged = 0, completed = 0;
+    QJsonArray entries;
     for (auto &change : changes) {
         do {
             change.temporary = QStringLiteral(".namegenie-%1.tmp").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
         } while (dir.exists(change.temporary));
+        entries.append(QJsonObject{{"original", change.original}, {"target", change.target},
+            {"temporary", change.temporary}, {"sha256", QString::fromLatin1(change.digest.toHex())}});
+    }
+    const QByteArray journalData = QJsonDocument(QJsonObject{{"schemaVersion", 1}, {"folder", dir.absolutePath()}, {"entries", entries}}).toJson();
+    QFile journal(journalPath);
+    if (!journal.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+        if (error) *error = journal.errorString();
+        return false;
+    }
+    if (journal.write(journalData) != journalData.size() || !journal.flush()) {
+        journal.close();
+        if (error) *error = QStringLiteral("ثبت گزارش بازیابی ناموفق بود؛ هیچ فایلی تغییر نام نیافت.");
+        return false;
+    }
+    journal.close();
+    int staged = 0, completed = 0;
+    for (auto &change : changes) {
         if (!QFile::rename(dir.filePath(change.original), dir.filePath(change.temporary))) goto rollback;
         ++staged;
     }
@@ -168,6 +190,7 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         if (!QFile::rename(dir.filePath(change.temporary), dir.filePath(change.target))) goto rollback;
         ++completed;
     }
+    if (!QFile::remove(journalPath) && error) *error = QStringLiteral("عملیات انجام شد اما حذف گزارش بازیابی ناموفق بود.");
     return true;
 rollback:
     bool restored = true;
@@ -175,6 +198,7 @@ rollback:
         restored = QFile::rename(dir.filePath(changes[i].target), dir.filePath(changes[i].temporary)) && restored;
     for (int i = staged - 1; i >= 0; --i)
         restored = QFile::rename(dir.filePath(changes[i].temporary), dir.filePath(changes[i].original)) && restored;
+    if (restored) QFile::remove(journalPath);
     if (error) *error = restored ? QStringLiteral("تغییر نام ناموفق بود و فایل‌ها بازگردانده شدند.")
                            : QStringLiteral("بازگردانی کامل نشد؛ فایل‌های پوشه را بررسی کنید.");
     return false;
