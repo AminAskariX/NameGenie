@@ -1,0 +1,7 @@
+QT += core testlib
+QT -= gui
+CONFIG += console testcase c++17
+TEMPLATE = app
+TARGET = renamer-tests
+SOURCES += test_renamer.cpp ../src/FileRenamer.cpp
+HEADERS += ../src/FileRenamer.h

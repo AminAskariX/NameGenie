@@ -5,19 +5,34 @@
 #include <QSet>
 #include <QUuid>
 #include <algorithm>
+#include <QRegularExpression>
 
 FileRenamer::FileRenamer(const QString &path) : folderPath(path) {}
 void FileRenamer::setPrefix(const QString &value) { prefix = value; }
 void FileRenamer::setSuffix(const QString &value) { suffix = value; }
 void FileRenamer::setNumbering(bool value) { ascending = value; }
 
+void FileRenamer::setAdvanced(const QString &s, const QString &r, bool rx, const QString &f, int n, int p, bool norm, bool num) {
+    search=s; replacement=r; regex=rx; filter=f; start=n; padding=p; normalize=norm; numbered=num;
+}
+
 QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
+    if (error) error->clear();
+    QRegularExpression pattern(search);
+    if (regex && !search.isEmpty() && !pattern.isValid()) {
+        if (error) *error = pattern.errorString();
+        return {};
+    }
     QDir dir(folderPath);
     if (!dir.exists() || !QFileInfo(folderPath).isWritable()) {
         if (error) *error = QStringLiteral("پوشه در دسترس یا قابل نوشتن نیست.");
         return {};
     }
-    QStringList names = dir.entryList(QDir::Files | QDir::NoSymLinks, QDir::Name);
+    QStringList filters;
+    for (const auto &part : filter.split(';', Qt::SkipEmptyParts))
+        if (!part.trimmed().isEmpty()) filters << part.trimmed();
+    if (filters.isEmpty()) filters << QStringLiteral("*");
+    QStringList names = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Name);
     if (!ascending) std::reverse(names.begin(), names.end());
     if (names.isEmpty()) {
         if (error) *error = QStringLiteral("فایلی برای تغییر نام پیدا نشد.");
@@ -25,26 +40,41 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
     }
     QVector<Change> changes;
     QSet<QString> targets, sources;
-    for (const auto &name : names) sources.insert(name.toCaseFolded());
+    for (const auto &name : names) sources.insert(name);
+    QSet<QString> blocked;
+    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        if (!sources.contains(entry)) blocked.insert(entry.toCaseFolded());
     for (int i = 0; i < names.size(); ++i) {
         const QString name = names.at(i);
         const QString extension = QFileInfo(name).suffix();
-        const QString stem = extension.isEmpty() ? name : name.left(name.size() - extension.size() - 1);
-        const QString target = prefix + stem + suffix + QString::number(i + 1) +
+        QString stem = extension.isEmpty() ? name : name.left(name.size() - extension.size() - 1);
+        if (!search.isEmpty()) {
+            if (regex) stem.replace(pattern, replacement);
+            else stem.replace(search, replacement);
+        }
+        if (normalize) {
+            stem.replace(QChar(0x064A), QChar(0x06CC));
+            stem.replace(QChar(0x0643), QChar(0x06A9));
+            for (int d=0; d<10; ++d) stem.replace(QChar(0x0660+d), QChar(0x06F0+d));
+        }
+        const QString target = prefix + stem + suffix + (numbered ? QString::number(qint64(start) + i).rightJustified(padding, '0') : QString()) +
             (extension.isEmpty() ? QString() : QStringLiteral(".") + extension);
         const QString key = target.toCaseFolded();
-        if (target.isEmpty() || target == "." || target == ".." ||
+        static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression controls(QStringLiteral("[\\x00-\\x1f]"));
+        if (reserved.match(target).hasMatch() || controls.match(target).hasMatch() || target.toUtf8().size() > 255 || target.isEmpty() || target == "." || target == ".." ||
             target.contains('/') || target.contains('\\') || target.contains(':') ||
             target.contains('*') || target.contains('?') || target.contains('"') ||
             target.contains('<') || target.contains('>') || target.contains('|') ||
             target.endsWith(' ') || target.endsWith('.') ||
-            targets.contains(key) || (dir.exists(target) && !sources.contains(key))) {
+            targets.contains(key) || blocked.contains(key)) {
             if (error) *error = QStringLiteral("نام مقصد نامعتبر یا تکراری است: %1").arg(target);
             return {};
         }
         targets.insert(key);
-        changes.append({name, target, QString()});
+        if (name != target) changes.append({name, target, QString()});
     }
+    if (changes.isEmpty() && error) *error = QStringLiteral("هیچ تغییری لازم نیست.");
     return changes;
 }
 

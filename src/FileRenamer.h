@@ -9,12 +9,15 @@ public:
     void setPrefix(const QString &value);
     void setSuffix(const QString &value);
     void setNumbering(bool ascending);
+    void setAdvanced(const QString &search, const QString &replacement, bool regex, const QString &filter, int start, int padding, bool normalize, bool numbered);
     QStringList previewChanges(QString *error = nullptr) const;
     bool applyChanges(QString *error = nullptr) const;
 private:
     struct Change { QString original; QString target; QString temporary; };
     QVector<Change> plan(QString *error) const;
     QString folderPath, prefix, suffix;
-    bool ascending = true;
+    bool ascending = true, regex = false, normalize = false, numbered = true;
+    QString search, replacement, filter;
+    int start = 1, padding = 1;
 };
 #endif

@@ -1,0 +1,143 @@
+name: Windows executable
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: namegenie-windows-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine beta version
+        id: version
+        shell: pwsh
+        run: |
+          $max = 0
+          foreach ($tag in (git tag --list 'v0.2.0-beta.*')) {
+            if ($tag -match '^v0\.2\.0-beta\.(\d+)
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_mingw
+          tools: 'tools_mingw1310'
+          add-tools-to-path: true
+      - name: Run rename engine tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/tests | Out-Null
+          Push-Location out/tests
+          try {
+            qmake ../../tests/renamer-tests.pro CONFIG+=release CONFIG-=debug
+            if ($LASTEXITCODE -ne 0) { throw 'Test configuration failed' }
+            mingw32-make -j2
+            if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
+            & ./release/renamer-tests.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          } finally { Pop-Location }
+      - name: Build portable package
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not found' }
+          & $iscc '/DMyAppVersion=${{ steps.version.outputs.version }}' installer/NameGenie.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          $hash = (Get-FileHash out/NameGenie-Setup-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  NameGenie-Setup-x64.exe" | Set-Content out/NameGenie-Setup-x64.exe.sha256 -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NameGenie-windows-x64
+          path: |
+            out/NameGenie-windows-x64.zip
+            out/NameGenie-windows-x64.zip.sha256
+            out/NameGenie-Setup-x64.exe
+            out/NameGenie-Setup-x64.exe.sha256
+          if-no-files-found: error
+) { $max = [Math]::Max($max, [int]$Matches[1]) }
+          }
+          $version = "0.2.0-beta.$($max + 1)"
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_mingw
+          tools: 'tools_mingw1310'
+          add-tools-to-path: true
+      - name: Run rename engine tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/tests | Out-Null
+          Push-Location out/tests
+          try {
+            qmake ../../tests/renamer-tests.pro CONFIG+=release CONFIG-=debug
+            if ($LASTEXITCODE -ne 0) { throw 'Test configuration failed' }
+            mingw32-make -j2
+            if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
+            & ./release/renamer-tests.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          } finally { Pop-Location }
+      - name: Build portable package
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not found' }
+          & $iscc installer/NameGenie.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          $hash = (Get-FileHash out/NameGenie-Setup-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  NameGenie-Setup-x64.exe" | Set-Content out/NameGenie-Setup-x64.exe.sha256 -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NameGenie-windows-x64
+          path: |
+            out/NameGenie-windows-x64.zip
+            out/NameGenie-windows-x64.zip.sha256
+            out/NameGenie-Setup-x64.exe
+            out/NameGenie-Setup-x64.exe.sha256
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: NameGenie-windows-x64
+          path: release-assets
+      - name: Publish verified beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags
+          if git tag --points-at "$GITHUB_SHA" | grep -Eq '^v[0-9]'; then
+            echo "Commit already tagged; skipping duplicate publication."
+            exit 0
+          fi
+          cd release-assets
+          sha256sum -c NameGenie-windows-x64.zip.sha256
+          sha256sum -c NameGenie-Setup-x64.exe.sha256
+          cd ..
+          gh release create "v$VERSION" release-assets/* --target "$GITHUB_SHA" --title "NameGenie v$VERSION" --generate-notes --prerelease --latest=false
