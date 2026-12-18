@@ -63,11 +63,13 @@ int main(int argc, char *argv[]) {
     auto *exportHistory = toolbar->addAction("خروجی تاریخچه JSON");
     auto *importHistory = toolbar->addAction("ورود تاریخچه JSON");
     auto *inspectRecovery = toolbar->addAction("بررسی بازیابی");
+    auto *recover = toolbar->addAction("بازگردانی فایل‌های موقت");
     undo->setShortcut(QKeySequence::Undo);
     redo->setShortcut(QKeySequence::Redo);
     auto refreshHistory = [&]() {
         importHistory->setEnabled(bool(renamer));
         inspectRecovery->setEnabled(bool(renamer));
+        recover->setEnabled(bool(renamer));
         undo->setEnabled(renamer && renamer->canUndo());
         redo->setEnabled(renamer && renamer->canRedo());
         exportHistory->setEnabled(renamer && (renamer->canUndo() || renamer->canRedo()));
@@ -84,6 +86,17 @@ int main(int argc, char *argv[]) {
         ui.previewList->clear();
         refreshHistory();
     };
+    QObject::connect(recover, &QAction::triggered, [&]() {
+        if (!renamer) return;
+        if (QMessageBox::question(&window, "NameGenie", "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های موقت معتبر به نام اولیه بازمی‌گردند؛ گزارش برای بررسی تاریخچه باقی می‌ماند. ادامه؟") != QMessageBox::Yes) return;
+        QString error;
+        if (!renamer->recoverStagedFiles(&error))
+            QMessageBox::warning(&window, "NameGenie", error);
+        else QMessageBox::information(&window, "NameGenie", "مرحله بازگردانی پایان یافت؛ گزارش بازیابی همچنان محفوظ است.");
+        preview.clear();
+        ui.previewList->clear();
+        refreshHistory();
+    });
     QObject::connect(inspectRecovery, &QAction::triggered, [&]() {
         if (!renamer) return;
         QString error;
