@@ -74,6 +74,7 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
         targets.insert(key);
         if (name != target) changes.append({name, target, QString()});
     }
+    if (changes.isEmpty() && error) *error = QStringLiteral("هیچ تغییری لازم نیست.");
     return changes;
 }
 
