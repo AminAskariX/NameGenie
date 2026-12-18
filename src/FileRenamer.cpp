@@ -387,6 +387,7 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
     const QRegularExpression temporaryPattern(QStringLiteral(R"(^\.namegenie-[0-9a-fA-F-]{36}\.tmp$)"));
     const QRegularExpression hexPattern("^[0-9a-fA-F]{64}$");
     QVector<Change> pending, verified;
+    QSet<QString> finalSources;
     QSet<QString> originals, targets, temps, occupied;
     for (const auto &name : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
         occupied.insert(name.toCaseFolded());
@@ -409,14 +410,33 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
         c.digest = QByteArray::fromHex(hex.toLatin1());
         verified.append(c);
         const QFileInfo original(dir.filePath(c.original)), temp(dir.filePath(c.temporary));
-        if (occupied.contains(c.target.toCaseFolded()) && c.target.toCaseFolded() != c.original.toCaseFolded())
-            return fail(QStringLiteral("Final destination exists; manual inspection required"));
+        const QFileInfo finalFile(dir.filePath(c.target));
+        const bool distinctTarget = c.target.toCaseFolded() != c.original.toCaseFolded();
+        if (distinctTarget && occupied.contains(c.target.toCaseFolded())) {
+            if (occupied.contains(c.original.toCaseFolded()) || occupied.contains(c.temporary.toCaseFolded()) ||
+                !finalFile.isFile() || finalFile.isSymLink() || fingerprint(finalFile.absoluteFilePath()) != c.digest)
+                return fail(QStringLiteral("Ambiguous final destination; manual inspection required"));
+            finalSources.insert(c.target.toCaseFolded());
+            pending.append(c);
+            continue;
+        }
         if (original.isFile() && !original.isSymLink() && fingerprint(original.absoluteFilePath()) == c.digest &&
             !occupied.contains(c.temporary.toCaseFolded())) continue;
         if (occupied.contains(c.original.toCaseFolded()) || !temp.isFile() || temp.isSymLink() ||
             fingerprint(temp.absoluteFilePath()) != c.digest)
             return fail(QStringLiteral("Ambiguous recovery state; no files changed"));
         pending.append(c);
+    }
+    // Reject overlapping rename chains for this conservative recovery mode.
+    for (const auto &key : finalSources)
+        if (originals.contains(key)) return fail(QStringLiteral("Overlapping recovery chain; manual inspection required"));
+    for (const auto &c : pending) {
+        if (finalSources.contains(c.target.toCaseFolded())) {
+            const QFileInfo source(dir.filePath(c.target));
+            if (!source.isFile() || source.isSymLink() || fingerprint(source.absoluteFilePath()) != c.digest ||
+                !QFile::rename(source.absoluteFilePath(), dir.filePath(c.temporary)))
+                return fail(QStringLiteral("Final-file staging interrupted; manifest retained"));
+        }
     }
     for (const auto &c : pending) {
         const QFileInfo temp(dir.filePath(c.temporary));
