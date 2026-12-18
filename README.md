@@ -1,103 +1,177 @@
+<div align="center">
+
 # 🪄 NameGenie
 
-[فارسی](#فارسی) · [English](#english)
+**Smart batch file renaming · تغییر نام هوشمند گروهی فایل‌ها**
 
-<a id="فارسی"></a>
-## 🇮🇷 فارسی
+[![Windows build](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml/badge.svg)](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Qt](https://img.shields.io/badge/Qt-6.8-41CD52)](https://www.qt.io/)
+[![C++](https://img.shields.io/badge/C%2B%2B-17-00599C)](https://isocpp.org/)
 
-ابزار دسکتاپ تغییر نام گروهی فایل‌ها با C++ و Qt.
+[English](#english) · [فارسی](#persian) · [Releases](https://github.com/AminAskariX/NameGenie/releases) · [Issues](https://github.com/AminAskariX/NameGenie/issues)
 
-### 🚀 امکانات
-
-- انتخاب پوشه و افزودن پیشوند، پسوند و شماره به نام فایل‌ها.
-- جابه‌جایی ترتیب پردازش فایل‌ها با گزینهٔ صعودی.
-- نمایش نام‌های پیشنهادی در فهرست پیش‌نمایش.
-
-### 🛠️ ساخت و اجرا
-
-به Qt به‌همراه یک کامپایلر C++ سازگار و ابزار `qmake` نیاز دارید. فایل `NameGenie.pro` را در Qt Creator باز کنید، کیت ساخت را انتخاب کنید و پروژه را بسازید و اجرا کنید. کد برنامه در `src/` است.
-
-### ⚠️ احتیاط
-
-دکمهٔ پیش‌نمایش جداست و پیش از اجرا تأیید گرفته می‌شود. مقصدهای نامعتبر یا تکراری پیش از تغییر بررسی می‌شوند و در صورت خطای میانی، برنامه برای بازگردانی نام‌های اولیه تلاش می‌کند. برای دادهٔ مهم همچنان از فایل‌ها نسخهٔ پشتیبان بگیرید.
-
-### 💡 تجربهٔ کار
-
-وقتی مجموعه‌ای از فایل‌ها باید با یک الگوی نام‌گذاری مرتب شوند، ابتدا پوشه را انتخاب کنید، پیشوند یا پسوند را بنویسید و ترتیب پردازش را تعیین کنید. برنامه برای هر فایل یک نام پیشنهادی با شمارهٔ متوالی می‌سازد. شماره پیش از پسوند فایل قرار می‌گیرد تا نوع فایل حفظ شود. پیش‌نمایش نام قدیم و جدید را کنار هم نشان می‌دهد.
-
-### 🧩 اجزای اصلی
-
-| مسیر | نقش |
-| --- | --- |
-| `NameGenie.pro` | پیکربندی ساخت Qt/qmake |
-| `src/NameGenie.ui` | رابط پنجره |
-| `src/main.cpp` | اتصال دکمه‌ها به عملیات |
-| `src/FileRenamer.cpp` | ساخت نام‌های پیشنهادی و تغییر نام فایل‌ها |
-
-> 🔎 در صورت تغییر فایل‌ها یا تنظیمات پس از پیش‌نمایش، برنامه اجرای نسخهٔ قدیمی را متوقف می‌کند.
-
-### 👤 پدیدآورنده و حقوق نشر
-
-© م.امین عسکری (M. Amin Askari). [GitHub](https://github.com/AminAskariX) · [وب‌سایت](https://aminaskarix.ir)
-
-### 📜 مجوز
-
-این پروژه تحت مجوز MIT منتشر شده است؛ متن کامل در [LICENSE](LICENSE) آمده است.
+</div>
 
 <a id="english"></a>
-## 🇬🇧 English
 
-A C++/Qt desktop utility for renaming files in a selected folder.
+## English
 
-### 🚀 Features
+NameGenie is a Persian-first desktop utility for organizing files with configurable batch renaming rules, built with C++17 and Qt Widgets. It works locally without an account or cloud service.
 
-- Add a prefix, suffix, and sequential number to file names.
-- Reverse the order in which files are processed.
-- Display proposed names in a preview list.
+### Features
 
-### 🛠️ Build and run
-
-Install Qt, a compatible C++ compiler, and `qmake`. Open `NameGenie.pro` in Qt Creator, select a build kit, then build and run. Application sources live in `src/`.
-
-### ⚠️ Caution
-
-Preview and Apply are separate, and Apply requests confirmation. Invalid or duplicate destinations are checked in advance; on a mid-operation failure, the app attempts to restore original names. Keep a backup of important files.
-
-### 💡 Workflow
-
-Choose a folder, enter an optional prefix or suffix, and select the processing order. NameGenie builds a numbered candidate name for each file. The sequence number is inserted before the file extension, preserving the file type. Preview shows old and new names side by side.
-
-### 🧩 Repository map
-
-| Path | Purpose |
+| Feature | Description |
 | --- | --- |
-| `NameGenie.pro` | Qt/qmake build configuration |
-| `src/NameGenie.ui` | Window layout |
-| `src/main.cpp` | Button wiring |
-| `src/FileRenamer.cpp` | Candidate names and file renaming |
+| Prefix / suffix | Add text before or after the filename stem |
+| Find and replace | Literal text or regular expressions |
+| File filters | Semicolon-separated wildcard patterns, e.g. `*.jpg;*.png` |
+| Numbering | Optional sequence, start number and zero padding |
+| Ordering | Ascending or descending filename order |
+| Persian normalization | Convert Arabic Yeh, Kaf and Arabic-Indic digits to Persian forms |
+| Preview | Review proposed names before confirmation |
+| Safety | Reject invalid names, duplicate targets and occupied unselected destinations |
+| Rollback | Two-stage rename with best-effort restoration on failure |
+| Extension preservation | Retain the original final extension |
 
-> 🔎 Changes to files or options after preview invalidate the previous preview.
+### Quick start
 
-### 👤 Author and copyright
+1. Select a folder.
+2. Configure filters and naming rules.
+3. Preview the changes.
+4. Confirm and apply.
 
-Copyright © M. Amin Askari (م.امین عسکری). [GitHub](https://github.com/AminAskariX) · [Website](https://aminaskarix.ir)
+Examples (numbering disabled unless shown):
 
-### 📜 License
+| Original | Rule | Result |
+| --- | --- | --- |
+| IMG_2026.jpg | Replace IMG with Photo | Photo_2026.jpg |
+| report.pdf | Prefix Archive_ | Archive_report.pdf |
+| photo.png | Start 1, padding 3 | photo001.png |
+| كتاب١.txt | Persian normalization | کتاب۱.txt |
 
-This project is licensed under MIT. See [LICENSE](LICENSE) for the full terms.
+### Windows downloads and build
 
-## Windows portable build / ساخت نسخه اجرایی ویندوز
+The portable ZIP and installer are configured in [Windows executable CI](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml). Download artifacts after a successful run. These packages are under development; availability and successful compilation are not yet confirmed.
 
-Install Qt 6.8.3 with the matching MinGW 13.1 x64 kit. Open a PowerShell session with qmake, mingw32-make and windeployqt on PATH, then run:
+Install Qt 6.8.3, MinGW 13.1 x64 and optionally Inno Setup 6. Add qmake, mingw32-make and windeployqt to PATH.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/NameGenie.iss
 ```
 
-Extract the resulting `out/NameGenie-windows-x64.zip` and launch NameGenie.exe alongside its DLLs. GitHub Actions also builds this ZIP and SHA-256 checksum; download them from the Windows executable workflow artifacts after a successful run. This is a portable directory, not a standalone single-file executable.
+| Output | Purpose |
+| --- | --- |
+| `out/NameGenie-windows-x64.zip` | Portable package including Qt dependencies |
+| `out/NameGenie-Setup-x64.exe` | Per-user installer with uninstall support |
+| `*.sha256` | CI integrity checksums |
 
-امکانات جدید: جست‌وجو و جایگزینی ساده یا Regex، فیلتر الگوی فایل مانند `*.jpg;*.png`، شماره‌گذاری اختیاری با عدد شروع و تعداد ارقام، اصلاح ی و ک و اعداد عربی در نام فایل. پسوند اصلی حفظ می‌شود. قبل از اجرا پیش‌نمایش را بررسی کنید.
+Extract the portable package before launching NameGenie.exe. It is not a standalone single-file executable. Alternatively, open NameGenie.pro in Qt Creator and select a compatible kit.
+
+### Safety and limitations
+
+Back up important files. Rollback is best effort, not persistent undo or crash recovery. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
+
+### Repository structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Qt interface and rename engine |
+| `NameGenie.pro` | qmake project |
+| `scripts/build-windows.ps1` | Portable build and deployment |
+| `installer/NameGenie.iss` | Inno Setup definition |
+| `.github/workflows/` | Automated builds |
+
+### Roadmap
+
+- [x] Advanced renaming rules and preview
+- [x] Persian filename normalization
+- [x] Portable build and installer configuration
+- [ ] Verified Windows packages and regression tests
+- [ ] Persistent undo/redo and operation history
+- [ ] Bilingual UI, light/dark themes and interactive preview
+- [ ] Presets, recursive processing, metadata and CLI
+
+<a id="persian"></a>
+
+## فارسی
+
+<div dir="rtl" align="right">
+
+NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌دهی و تغییر نام گروهی فایل‌هاست. این برنامه با C++17 و Qt توسعه یافته و بدون حساب کاربری یا سرویس ابری، روی سیستم شما اجرا می‌شود.
+
+### امکانات
+
+| قابلیت | توضیحات |
+| --- | --- |
+| پیشوند و پسوند | افزودن متن به ابتدا یا انتهای نام فایل |
+| جست‌وجو و جایگزینی | متن ساده یا عبارت منظم (Regex) |
+| فیلتر فایل | الگوهای جداشده با نقطه‌ویرگول مانند `*.jpg;*.png` |
+| شماره‌گذاری | اختیاری، با عدد شروع و تعداد ارقام قابل تنظیم |
+| ترتیب پردازش | صعودی یا نزولی بر اساس نام فایل |
+| اصلاح نویسه‌های فارسی | تبدیل ی، ک و اعداد عربی به معادل فارسی |
+| پیش‌نمایش | بررسی نام پیشنهادی قبل از تأیید |
+| ایمنی | تشخیص نام نامعتبر، مقصد تکراری و تداخل با فایل‌های انتخاب‌نشده |
+| بازگردانی خطا | تغییر نام دومرحله‌ای و تلاش برای بازگردانی در صورت شکست |
+| حفظ پسوند | حفظ آخرین پسوند اصلی فایل |
+
+### شروع کار
+
+۱. پوشه را انتخاب کنید.  
+۲. فیلترها و قوانین نام‌گذاری را تنظیم کنید.  
+۳. پیش‌نمایش را بررسی کنید.  
+۴. عملیات را تأیید و اجرا کنید.
+
+### نمونه‌های کاربردی
+
+| نام اولیه | قانون | نتیجه |
+| --- | --- | --- |
+| IMG_2026.jpg | جایگزینی IMG با Photo | Photo_2026.jpg |
+| report.pdf | پیشوند Archive_ | Archive_report.pdf |
+| photo.png | شماره شروع ۱، سه رقم | photo001.png |
+| كتاب١.txt | اصلاح نویسه‌های فارسی | کتاب۱.txt |
+
+در مثال‌ها شماره‌گذاری به‌جز نمونه سوم غیرفعال است.
+
+### نصب و کامپایل
+
+نسخه پرتابل و نصب‌کننده ویندوز در [GitHub Actions](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) پیکربندی شده‌اند. پس از اجرای موفق، بسته‌ها از بخش Artifacts قابل دریافت خواهند بود. ساخت موفق و اجرای واقعی هنوز تأیید نشده است.
+
+برای ساخت محلی، Qt 6.8.3، کیت MinGW 13.1 x64 و در صورت نیاز Inno Setup 6 را نصب کنید. دستورهای بخش انگلیسی را اجرا کنید یا پروژه را در Qt Creator باز کنید.
+
+نسخه پرتابل را ابتدا استخراج کنید؛ فایل اجرایی به DLLهای همراه نیاز دارد. نصب‌کننده برای نصب در حساب کاربر و بدون نیاز به دسترسی مدیر طراحی شده است.
+
+### امنیت و محدودیت‌ها
+
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. بازگردانی فعلی تضمین بازیابی پس از قطع برق یا بسته‌شدن برنامه نیست. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
+
+### نقشه راه
+
+- [x] قوانین پیشرفته تغییر نام و پیش‌نمایش
+- [x] اصلاح نویسه‌های فارسی
+- [x] پیکربندی ساخت پرتابل و نصب‌کننده
+- [ ] تأیید بسته‌های ویندوز و تست‌های رگرسیون
+- [ ] تاریخچه و بازگردانی پایدار عملیات
+- [ ] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
+- [ ] الگوهای آماده، زیرپوشه‌ها، متادیتا و خط فرمان
+
+</div>
+
+---
+
+<div align="center">
+
+## Author · توسعه‌دهنده
+
+**M. Amin Askari | م. امین عسکری**
+
+[GitHub](https://github.com/AminAskariX) · [AminAskariX.ir](https://AminAskariX.ir)
+
+Released under the [MIT License](LICENSE).
 
 **PERSIAN ROOTS. DIGITAL FUTURE.**
 
 <div dir="rtl">ریشه‌های ایرانی، آینده دیجیتال.</div>
+
+</div>
