@@ -36,11 +36,13 @@ int main(int argc, char *argv[]) {
     auto *toolbar = window.addToolBar("تاریخچه عملیات");
     auto *undo = toolbar->addAction("بازگردانی");
     auto *redo = toolbar->addAction("اجرای مجدد");
+    auto *exportHistory = toolbar->addAction("خروجی تاریخچه JSON");
     undo->setShortcut(QKeySequence::Undo);
     redo->setShortcut(QKeySequence::Redo);
     auto refreshHistory = [&]() {
         undo->setEnabled(renamer && renamer->canUndo());
         redo->setEnabled(renamer && renamer->canRedo());
+        exportHistory->setEnabled(renamer && (renamer->canUndo() || renamer->canRedo()));
     };
     refreshHistory();
     auto replay = [&](bool reverse) {
@@ -53,6 +55,15 @@ int main(int argc, char *argv[]) {
         ui.previewList->clear();
         refreshHistory();
     };
+    QObject::connect(exportHistory, &QAction::triggered, [&]() {
+        if (!renamer) return;
+        const QString path = QFileDialog::getSaveFileName(&window, "ذخیره گزارش تاریخچه", "NameGenie-history.json", "JSON (*.json)");
+        if (path.isEmpty()) return;
+        QString error;
+        if (!renamer->exportHistory(path, &error))
+            QMessageBox::warning(&window, "NameGenie", error);
+        else QMessageBox::information(&window, "NameGenie", "گزارش ذخیره شد؛ شامل مسیر پوشه و نام فایل‌هاست.");
+    });
     QObject::connect(undo, &QAction::triggered, [&]() { replay(true); });
     QObject::connect(redo, &QAction::triggered, [&]() { replay(false); });
     QObject::connect(ui.selectFolderButton, &QPushButton::clicked, [&]() {
