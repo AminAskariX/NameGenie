@@ -64,6 +64,12 @@ int main(int argc, char *argv[]) {
             return;
         }
         if (QMessageBox::question(&window, "تأیید تغییر نام", "نام فایل‌های نمایش‌داده‌شده تغییر کند؟") != QMessageBox::Yes) return;
+        if (renamer->previewChanges(&error) != preview) {
+            preview.clear();
+            ui.previewList->clear();
+            QMessageBox::warning(&window, "NameGenie", "فایل‌ها هنگام تأیید تغییر کرده‌اند؛ پیش‌نمایش را تازه کنید.");
+            return;
+        }
         if (!renamer->applyChanges(&error)) QMessageBox::warning(&window, "NameGenie", error);
         else QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد.");
         preview.clear();
