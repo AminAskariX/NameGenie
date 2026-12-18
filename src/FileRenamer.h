@@ -1,6 +1,7 @@
 #ifndef FILERENAMER_H
 #define FILERENAMER_H
 #include <QString>
+#include <QByteArray>
 #include <QStringList>
 #include <QVector>
 class FileRenamer {
@@ -17,7 +18,7 @@ public:
     bool canUndo() const { return !undoStack.isEmpty(); }
     bool canRedo() const { return !redoStack.isEmpty(); }
 private:
-    struct Change { QString original; QString target; QString temporary; };
+    struct Change { QString original; QString target; QString temporary; QByteArray digest; };
     QVector<QVector<Change>> undoStack, redoStack;
     bool execute(QVector<Change> changes, QString *error) const;
     QVector<Change> plan(QString *error) const;
