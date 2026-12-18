@@ -15,6 +15,7 @@ public:
     bool applyChanges(QString *error = nullptr);
     bool undo(QString *error = nullptr);
     bool redo(QString *error = nullptr);
+    bool exportHistory(const QString &path, QString *error = nullptr) const;
     bool canUndo() const { return !undoStack.isEmpty(); }
     bool canRedo() const { return !redoStack.isEmpty(); }
 private:
