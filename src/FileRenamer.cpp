@@ -1,5 +1,9 @@
 #include "FileRenamer.h"
 #include <QDir>
+#include <QSaveFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
 #include <QCryptographicHash>
 
 static QByteArray fingerprint(const QString &path) {
@@ -174,4 +178,41 @@ rollback:
     if (error) *error = restored ? QStringLiteral("تغییر نام ناموفق بود و فایل‌ها بازگردانده شدند.")
                            : QStringLiteral("بازگردانی کامل نشد؛ فایل‌های پوشه را بررسی کنید.");
     return false;
+}
+
+bool FileRenamer::exportHistory(const QString &path, QString *error) const {
+    if (error) error->clear();
+    auto encode = [](const QVector<QVector<Change>> &stack) {
+        QJsonArray batches;
+        for (const auto &batch : stack) {
+            QJsonArray entries;
+            for (const auto &change : batch) {
+                entries.append(QJsonObject{
+                    {"original", change.original},
+                    {"target", change.target},
+                    {"sha256", QString::fromLatin1(change.digest.toHex())}
+                });
+            }
+            batches.append(entries);
+        }
+        return batches;
+    };
+    QJsonObject root{
+        {"schemaVersion", 1},
+        {"folder", QDir(folderPath).absolutePath()},
+        {"undo", encode(undoStack)},
+        {"redo", encode(redoStack)}
+    };
+    if (QFileInfo::exists(path) || QFileInfo(path).isSymLink()) {
+        if (error) *error = QStringLiteral("برای گزارش یک نام جدید انتخاب کنید.");
+        return false;
+    }
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    const QByteArray data = QJsonDocument(root).toJson();
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+        if (error) *error = file.errorString();
+        return false;
+    }
+    return true;
 }
