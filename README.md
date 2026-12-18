@@ -69,6 +69,10 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 
 Extract the portable package before launching NameGenie.exe. It is not a standalone single-file executable. Alternatively, open NameGenie.pro in Qt Creator and select a compatible kit.
 
+### Automated beta releases
+
+After merging into main, successful regression tests, Windows packaging and SHA-256 verification are required before publication. The workflow creates a sequential `v0.2.0-beta.N` tag and GitHub-generated release notes, with the portable ZIP, installer and checksums attached. Pull requests never publish releases. Stable releases remain a separate decision.
+
 ### Safety and limitations
 
 Back up important files. Rollback is best effort, not persistent undo or crash recovery. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
@@ -88,7 +92,8 @@ Back up important files. Rollback is best effort, not persistent undo or crash r
 - [x] Advanced renaming rules and preview
 - [x] Persian filename normalization
 - [x] Portable build and installer configuration
-- [ ] Verified Windows packages and regression tests
+- [x] Regression test suite and automatic beta release configuration
+- [ ] Verified Windows packages and successful CI execution
 - [ ] Persistent undo/redo and operation history
 - [ ] Bilingual UI, light/dark themes and interactive preview
 - [ ] Presets, recursive processing, metadata and CLI
@@ -142,6 +147,10 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 نسخه پرتابل را ابتدا استخراج کنید؛ فایل اجرایی به DLLهای همراه نیاز دارد. نصب‌کننده برای نصب در حساب کاربر و بدون نیاز به دسترسی مدیر طراحی شده است.
 
+### انتشار خودکار نسخه بتا
+
+پس از ادغام در main، انتشار تنها پس از موفقیت تست‌ها، ساخت بسته‌های ویندوز و بررسی SHA-256 انجام می‌شود. شماره بتا به‌صورت متوالی افزایش می‌یابد و توضیحات انتشار از تغییرات GitHub تولید می‌شوند. درخواست‌های مشارکت نسخه منتشر نمی‌کنند. انتشار پایدار نیازمند تصمیم جداگانه است.
+
 ### امنیت و محدودیت‌ها
 
 از فایل‌های مهم نسخه پشتیبان تهیه کنید. بازگردانی فعلی تضمین بازیابی پس از قطع برق یا بسته‌شدن برنامه نیست. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
@@ -151,7 +160,8 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 - [x] قوانین پیشرفته تغییر نام و پیش‌نمایش
 - [x] اصلاح نویسه‌های فارسی
 - [x] پیکربندی ساخت پرتابل و نصب‌کننده
-- [ ] تأیید بسته‌های ویندوز و تست‌های رگرسیون
+- [x] مجموعه تست‌های رگرسیون و تنظیم انتشار خودکار بتا
+- [ ] تأیید بسته‌های ویندوز و اجرای موفق CI
 - [ ] تاریخچه و بازگردانی پایدار عملیات
 - [ ] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
 - [ ] الگوهای آماده، زیرپوشه‌ها، متادیتا و خط فرمان
