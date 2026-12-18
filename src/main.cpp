@@ -37,9 +37,11 @@ int main(int argc, char *argv[]) {
     auto *undo = toolbar->addAction("بازگردانی");
     auto *redo = toolbar->addAction("اجرای مجدد");
     auto *exportHistory = toolbar->addAction("خروجی تاریخچه JSON");
+    auto *importHistory = toolbar->addAction("ورود تاریخچه JSON");
     undo->setShortcut(QKeySequence::Undo);
     redo->setShortcut(QKeySequence::Redo);
     auto refreshHistory = [&]() {
+        importHistory->setEnabled(bool(renamer));
         undo->setEnabled(renamer && renamer->canUndo());
         redo->setEnabled(renamer && renamer->canRedo());
         exportHistory->setEnabled(renamer && (renamer->canUndo() || renamer->canRedo()));
@@ -55,6 +57,21 @@ int main(int argc, char *argv[]) {
         ui.previewList->clear();
         refreshHistory();
     };
+    QObject::connect(importHistory, &QAction::triggered, [&]() {
+        if (!renamer) return;
+        const QString path = QFileDialog::getOpenFileName(&window, "ورود تاریخچه", QString(), "JSON (*.json)");
+        if (path.isEmpty()) return;
+        if (QMessageBox::question(&window, "NameGenie", "فقط گزارش مورد اعتماد را وارد کنید. تاریخچه فعلی جایگزین می‌شود؛ هیچ فایلی اکنون تغییر نام نمی‌یابد. ادامه؟") != QMessageBox::Yes) return;
+        QString error;
+        if (!renamer->importHistory(path, &error)) {
+            QMessageBox::warning(&window, "NameGenie", error);
+            return;
+        }
+        preview.clear();
+        ui.previewList->clear();
+        refreshHistory();
+        QMessageBox::information(&window, "NameGenie", "تاریخچه بارگذاری شد.");
+    });
     QObject::connect(exportHistory, &QAction::triggered, [&]() {
         if (!renamer) return;
         const QString path = QFileDialog::getSaveFileName(&window, "ذخیره گزارش تاریخچه", "NameGenie-history.json", "JSON (*.json)");
