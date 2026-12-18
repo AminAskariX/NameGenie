@@ -80,6 +80,26 @@ private slots:
         QVERIFY(dir.exists("xa.txt"));
         QVERIFY(!r.canRedo());
     }
+    void undoModifiedFile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "", 1, 1, false, false);
+        r.setPrefix("x");
+        QString error;
+        QVERIFY(r.applyChanges(&error));
+        QFile modified(dir.filePath("xa.txt"));
+        QVERIFY(modified.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(modified.write("edited"), qint64(6));
+        modified.close();
+        QVERIFY(!r.undo(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(r.canUndo());
+        QVERIFY(dir.exists("xa.txt"));
+        QVERIFY(!dir.exists("a.txt"));
+    }
     void undoCollision() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
