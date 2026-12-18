@@ -85,3 +85,19 @@ Copyright © M. Amin Askari (م.امین عسکری). [GitHub](https://github.co
 ### 📜 License
 
 This project is licensed under MIT. See [LICENSE](LICENSE) for the full terms.
+
+## Windows portable build / ساخت نسخه اجرایی ویندوز
+
+Install Qt 6.8.3 with the matching MinGW 13.1 x64 kit. Open a PowerShell session with qmake, mingw32-make and windeployqt on PATH, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+```
+
+Extract the resulting `out/NameGenie-windows-x64.zip` and launch NameGenie.exe alongside its DLLs. GitHub Actions also builds this ZIP and SHA-256 checksum; download them from the Windows executable workflow artifacts after a successful run. This is a portable directory, not a standalone single-file executable.
+
+امکانات جدید: جست‌وجو و جایگزینی ساده یا Regex، فیلتر الگوی فایل مانند `*.jpg;*.png`، شماره‌گذاری اختیاری با عدد شروع و تعداد ارقام، اصلاح ی و ک و اعداد عربی در نام فایل. پسوند اصلی حفظ می‌شود. قبل از اجرا پیش‌نمایش را بررسی کنید.
+
+**PERSIAN ROOTS. DIGITAL FUTURE.**
+
+<div dir="rtl">ریشه‌های ایرانی، آینده دیجیتال.</div>
