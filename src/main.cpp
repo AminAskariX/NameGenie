@@ -62,10 +62,12 @@ int main(int argc, char *argv[]) {
     auto *redo = toolbar->addAction("اجرای مجدد");
     auto *exportHistory = toolbar->addAction("خروجی تاریخچه JSON");
     auto *importHistory = toolbar->addAction("ورود تاریخچه JSON");
+    auto *inspectRecovery = toolbar->addAction("بررسی بازیابی");
     undo->setShortcut(QKeySequence::Undo);
     redo->setShortcut(QKeySequence::Redo);
     auto refreshHistory = [&]() {
         importHistory->setEnabled(bool(renamer));
+        inspectRecovery->setEnabled(bool(renamer));
         undo->setEnabled(renamer && renamer->canUndo());
         redo->setEnabled(renamer && renamer->canRedo());
         exportHistory->setEnabled(renamer && (renamer->canUndo() || renamer->canRedo()));
@@ -82,6 +84,20 @@ int main(int argc, char *argv[]) {
         ui.previewList->clear();
         refreshHistory();
     };
+    QObject::connect(inspectRecovery, &QAction::triggered, [&]() {
+        if (!renamer) return;
+        QString error;
+        const auto report = renamer->inspectRecovery(&error);
+        if (!error.isEmpty()) {
+            QMessageBox::warning(&window, "NameGenie", error);
+            return;
+        }
+        QMessageBox dialog(&window);
+        dialog.setWindowTitle("NameGenie");
+        dialog.setText("نتیجه بررسی فقط خواندنی است؛ هیچ فایلی تغییر نکرد.");
+        dialog.setDetailedText(report.join("\n"));
+        dialog.exec();
+    });
     QObject::connect(importHistory, &QAction::triggered, [&]() {
         if (!renamer) return;
         const QString path = QFileDialog::getOpenFileName(&window, "ورود تاریخچه", QString(), "JSON (*.json)");
