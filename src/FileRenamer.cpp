@@ -216,3 +216,54 @@ bool FileRenamer::exportHistory(const QString &path, QString *error) const {
     }
     return true;
 }
+
+bool FileRenamer::importHistory(const QString &path, QString *error) {
+    if (error) error->clear();
+    auto fail = [&]() {
+        if (error) *error = QStringLiteral("گزارش نامعتبر است یا به پوشه دیگری تعلق دارد.");
+        return false;
+    };
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) return fail();
+    QJsonParseError parse;
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &parse);
+    if (parse.error != QJsonParseError::NoError || !doc.isObject()) return fail();
+    const auto root = doc.object();
+    if (root.value("schemaVersion").toInt() != 1 ||
+        root.value("folder").toString() != QDir(folderPath).absolutePath()) return fail();
+    auto validName = [](const QString &name) {
+        return !name.isEmpty() && name != "." && name != ".." &&
+            !name.contains(QRegularExpression(QStringLiteral("[/\\\\:*?\\"<>|\\x00-\\x1f]"))) &&
+            !name.endsWith(' ') && !name.endsWith('.') &&
+            !QRegularExpression(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\\\.|$)"),
+                QRegularExpression::CaseInsensitiveOption).match(name).hasMatch();
+    };
+    auto decode = [&](const QJsonValue &value, QVector<QVector<Change>> &stack) {
+        if (!value.isArray() || value.toArray().size() > 1000) return false;
+        for (const auto &batchValue : value.toArray()) {
+            if (!batchValue.isArray() || batchValue.toArray().isEmpty()) return false;
+            QVector<Change> batch;
+            QSet<QString> sources, targets;
+            for (const auto &entry : batchValue.toArray()) {
+                if (!entry.isObject()) return false;
+                const auto obj = entry.toObject();
+                const QString original = obj.value("original").toString();
+                const QString target = obj.value("target").toString();
+                const QString hex = obj.value("sha256").toString();
+                if (!validName(original) || !validName(target) || original == target ||
+                    !QRegularExpression("^[0-9a-fA-F]{64}$").match(hex).hasMatch() ||
+                    sources.contains(original.toCaseFolded()) || targets.contains(target.toCaseFolded())) return false;
+                sources.insert(original.toCaseFolded());
+                targets.insert(target.toCaseFolded());
+                batch.append({original, target, QString(), QByteArray::fromHex(hex.toLatin1())});
+            }
+            stack.append(batch);
+        }
+        return true;
+    };
+    QVector<QVector<Change>> importedUndo, importedRedo;
+    if (!decode(root.value("undo"), importedUndo) || !decode(root.value("redo"), importedRedo)) return fail();
+    undoStack = importedUndo;
+    redoStack = importedRedo;
+    return true;
+}
