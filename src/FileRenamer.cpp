@@ -386,7 +386,7 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
     const QRegularExpression reserved(QStringLiteral(R"(^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$))"), QRegularExpression::CaseInsensitiveOption);
     const QRegularExpression temporaryPattern(QStringLiteral(R"(^\.namegenie-[0-9a-fA-F-]{36}\.tmp$)"));
     const QRegularExpression hexPattern("^[0-9a-fA-F]{64}$");
-    QVector<Change> pending;
+    QVector<Change> pending, verified;
     QSet<QString> originals, targets, temps, occupied;
     for (const auto &name : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
         occupied.insert(name.toCaseFolded());
@@ -407,6 +407,7 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
         targets.insert(c.target.toCaseFolded());
         temps.insert(c.temporary.toCaseFolded());
         c.digest = QByteArray::fromHex(hex.toLatin1());
+        verified.append(c);
         const QFileInfo original(dir.filePath(c.original)), temp(dir.filePath(c.temporary));
         if (occupied.contains(c.target.toCaseFolded()) && c.target.toCaseFolded() != c.original.toCaseFolded())
             return fail(QStringLiteral("Final destination exists; manual inspection required"));
@@ -423,7 +424,17 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
             !QFile::rename(temp.absoluteFilePath(), dir.filePath(c.original)))
             return fail(QStringLiteral("Recovery interrupted; manifest retained for inspection"));
     }
-    // Keep the manifest until history reconciliation is explicitly implemented.
+    // Only finalize a fully restored pre-operation state.
+    for (const auto &c : verified) {
+        const QFileInfo original(dir.filePath(c.original)), temp(dir.filePath(c.temporary));
+        if (!original.isFile() || original.isSymLink() ||
+            fingerprint(original.absoluteFilePath()) != c.digest || temp.exists() || temp.isSymLink())
+            return fail(QStringLiteral("Final verification failed; manifest retained"));
+    }
+    // Existing history represents the pre-operation state because the interrupted
+    // transaction never returned success. Do not clear the undo/redo stacks.
+    if (!QFile::remove(path))
+        return fail(QStringLiteral("Files restored, but recovery manifest could not be removed"));
     if (error) error->clear();
     return true;
 }
