@@ -85,10 +85,52 @@ QStringList FileRenamer::previewChanges(QString *error) const {
     return lines;
 }
 
-bool FileRenamer::applyChanges(QString *error) const {
+bool FileRenamer::applyChanges(QString *error) {
     auto changes = plan(error);
-    if (changes.isEmpty()) return false;
+    if (changes.isEmpty() || !execute(changes, error)) return false;
+    undoStack.append(changes);
+    redoStack.clear();
+    return true;
+}
+
+bool FileRenamer::undo(QString *error) {
+    if (!canUndo()) return false;
+    auto reverse = undoStack.last();
+    for (auto &change : reverse) std::swap(change.original, change.target);
+    if (!execute(reverse, error)) return false;
+    redoStack.append(undoStack.takeLast());
+    return true;
+}
+
+bool FileRenamer::redo(QString *error) {
+    if (!canRedo()) return false;
+    if (!execute(redoStack.last(), error)) return false;
+    undoStack.append(redoStack.takeLast());
+    return true;
+}
+
+bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
+    if (error) error->clear();
     QDir dir(folderPath);
+    QSet<QString> sources, targets;
+    for (const auto &change : changes) {
+        const QFileInfo info(dir.filePath(change.original));
+        if (!info.isFile() || info.isSymLink()) {
+            if (error) *error = QStringLiteral("فایل مبدا موجود نیست یا معتبر نیست: %1").arg(change.original);
+            return false;
+        }
+        sources.insert(change.original);
+    }
+    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        if (!sources.contains(entry)) targets.insert(entry.toCaseFolded());
+    for (const auto &change : changes) {
+        const auto key = change.target.toCaseFolded();
+        if (targets.contains(key)) {
+            if (error) *error = QStringLiteral("مقصد اشغال شده است: %1").arg(change.target);
+            return false;
+        }
+        targets.insert(key);
+    }
     int staged = 0, completed = 0;
     for (auto &change : changes) {
         do {
