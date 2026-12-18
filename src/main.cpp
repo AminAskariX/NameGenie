@@ -7,6 +7,9 @@
 #include <QSpinBox>
 #include <QCheckBox>
 #include <QLineEdit>
+#include <QAction>
+#include <QToolBar>
+#include <QKeySequence>
 #include "FileRenamer.h"
 #include "ui_NameGenie.h"
 
@@ -30,10 +33,33 @@ int main(int argc, char *argv[]) {
     window.resize(900, 850);
     std::unique_ptr<FileRenamer> renamer;
     QStringList preview;
+    auto *toolbar = window.addToolBar("تاریخچه عملیات");
+    auto *undo = toolbar->addAction("بازگردانی");
+    auto *redo = toolbar->addAction("اجرای مجدد");
+    undo->setShortcut(QKeySequence::Undo);
+    redo->setShortcut(QKeySequence::Redo);
+    auto refreshHistory = [&]() {
+        undo->setEnabled(renamer && renamer->canUndo());
+        redo->setEnabled(renamer && renamer->canRedo());
+    };
+    refreshHistory();
+    auto replay = [&](bool reverse) {
+        if (!renamer) return;
+        if (QMessageBox::question(&window, "NameGenie", reverse ? "آخرین عملیات بازگردانده شود؟" : "عملیات مجدداً اجرا شود؟") != QMessageBox::Yes) return;
+        QString error;
+        if (!(reverse ? renamer->undo(&error) : renamer->redo(&error)))
+            QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? "عملیاتی موجود نیست." : error);
+        preview.clear();
+        ui.previewList->clear();
+        refreshHistory();
+    };
+    QObject::connect(undo, &QAction::triggered, [&]() { replay(true); });
+    QObject::connect(redo, &QAction::triggered, [&]() { replay(false); });
     QObject::connect(ui.selectFolderButton, &QPushButton::clicked, [&]() {
         const QString path = QFileDialog::getExistingDirectory(&window, "انتخاب پوشه");
         if (!path.isEmpty()) {
             renamer.reset(new FileRenamer(path));
+            refreshHistory();
             preview.clear();
             ui.previewList->clear();
             ui.selectFolderButton->setText(path);
@@ -72,6 +98,7 @@ int main(int argc, char *argv[]) {
         }
         if (!renamer->applyChanges(&error)) QMessageBox::warning(&window, "NameGenie", error);
         else QMessageBox::information(&window, "NameGenie", "تغییر نام انجام شد.");
+        refreshHistory();
         preview.clear();
         ui.previewList->clear();
     });
