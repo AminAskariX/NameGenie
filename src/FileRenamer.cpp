@@ -233,9 +233,9 @@ bool FileRenamer::importHistory(const QString &path, QString *error) {
         root.value("folder").toString() != QDir(folderPath).absolutePath()) return fail();
     auto validName = [](const QString &name) {
         return !name.isEmpty() && name != "." && name != ".." &&
-            !name.contains(QRegularExpression(QStringLiteral("[/\\\\:*?\\"<>|\\x00-\\x1f]"))) &&
+            !name.contains(QRegularExpression(QStringLiteral(R"([/\\:*?"<>|\x00-\x1f])"))) &&
             !name.endsWith(' ') && !name.endsWith('.') &&
-            !QRegularExpression(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\\\.|$)"),
+            !QRegularExpression(QStringLiteral(R"(^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$))"),
                 QRegularExpression::CaseInsensitiveOption).match(name).hasMatch();
     };
     auto decode = [&](const QJsonValue &value, QVector<QVector<Change>> &stack) {
