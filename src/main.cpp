@@ -88,11 +88,11 @@ int main(int argc, char *argv[]) {
     };
     QObject::connect(recover, &QAction::triggered, [&]() {
         if (!renamer) return;
-        if (QMessageBox::question(&window, "NameGenie", "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های موقت معتبر به نام اولیه بازمی‌گردند؛ گزارش برای بررسی تاریخچه باقی می‌ماند. ادامه؟") != QMessageBox::Yes) return;
+        if (QMessageBox::question(&window, "NameGenie", "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های موقت معتبر به نام اولیه بازمی‌گردند؛ گزارش فقط پس از اعتبارسنجی نهایی حذف می‌شود. ادامه؟") != QMessageBox::Yes) return;
         QString error;
         if (!renamer->recoverStagedFiles(&error))
             QMessageBox::warning(&window, "NameGenie", error);
-        else QMessageBox::information(&window, "NameGenie", "مرحله بازگردانی پایان یافت؛ گزارش بازیابی همچنان محفوظ است.");
+        else QMessageBox::information(&window, "NameGenie", "بازگردانی و اعتبارسنجی نهایی انجام شد؛ قفل بازیابی آزاد شد.");
         preview.clear();
         ui.previewList->clear();
         refreshHistory();
