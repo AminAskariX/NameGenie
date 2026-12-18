@@ -74,6 +74,10 @@ Extract the portable package before launching NameGenie.exe. It is not a standal
 
 After merging into main, successful regression tests, Windows packaging and SHA-256 verification are required before publication. The workflow creates a sequential `v0.2.0-beta.N` tag and GitHub-generated release notes, with the portable ZIP, installer and checksums attached. Pull requests never publish releases. Stable releases remain a separate decision.
 
+### History export
+
+Use the history toolbar to save a versioned JSON snapshot of undo/redo batches. Reports contain folder paths, filenames and SHA-256 fingerprints; keep them private if needed. Import and automatic history restoration are not yet supported.
+
 ### Safety and limitations
 
 Back up important files. Rollback is best effort. Undo/redo is available within the current folder session; selecting another folder or closing the app clears history. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Persistent history and crash recovery are not implemented. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
@@ -153,6 +157,10 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 ### انتشار خودکار نسخه بتا
 
 پس از ادغام در main، انتشار تنها پس از موفقیت تست‌ها، ساخت بسته‌های ویندوز و بررسی SHA-256 انجام می‌شود. شماره بتا به‌صورت متوالی افزایش می‌یابد و توضیحات انتشار از تغییرات GitHub تولید می‌شوند. درخواست‌های مشارکت نسخه منتشر نمی‌کنند. انتشار پایدار نیازمند تصمیم جداگانه است.
+
+### خروجی تاریخچه
+
+از نوار ابزار تاریخچه می‌توانید گزارش JSON شامل مسیر پوشه، نام فایل‌ها و اثر انگشت SHA-256 ذخیره کنید. گزارش ممکن است اطلاعات خصوصی داشته باشد. ورود مجدد گزارش و بازیابی خودکار تاریخچه هنوز پشتیبانی نمی‌شود.
 
 ### امنیت و محدودیت‌ها
 
