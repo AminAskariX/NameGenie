@@ -1,5 +1,14 @@
 #include "FileRenamer.h"
 #include <QDir>
+#include <QCryptographicHash>
+
+static QByteArray fingerprint(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&file)) return {};
+    return hash.result();
+}
 #include <QFile>
 #include <QFileInfo>
 #include <QSet>
@@ -87,7 +96,15 @@ QStringList FileRenamer::previewChanges(QString *error) const {
 
 bool FileRenamer::applyChanges(QString *error) {
     auto changes = plan(error);
-    if (changes.isEmpty() || !execute(changes, error)) return false;
+    if (changes.isEmpty()) return false;
+    for (auto &change : changes) {
+        change.digest = fingerprint(QDir(folderPath).filePath(change.original));
+        if (change.digest.isEmpty()) {
+            if (error) *error = QStringLiteral("خواندن فایل برای اعتبارسنجی ممکن نیست: %1").arg(change.original);
+            return false;
+        }
+    }
+    if (!execute(changes, error)) return false;
     undoStack.append(changes);
     redoStack.clear();
     return true;
@@ -117,6 +134,10 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         const QFileInfo info(dir.filePath(change.original));
         if (!info.isFile() || info.isSymLink()) {
             if (error) *error = QStringLiteral("فایل مبدا موجود نیست یا معتبر نیست: %1").arg(change.original);
+            return false;
+        }
+        if (change.digest.isEmpty() || fingerprint(info.absoluteFilePath()) != change.digest) {
+            if (error) *error = QStringLiteral("محتوای فایل تغییر کرده است یا قابل خواندن نیست: %1").arg(change.original);
             return false;
         }
         sources.insert(change.original);
