@@ -18,6 +18,19 @@ jobs:
           arch: win64_mingw
           tools: 'tools_mingw1310'
           add-tools-to-path: true
+      - name: Run rename engine tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/tests | Out-Null
+          Push-Location out/tests
+          try {
+            qmake ../../tests/renamer-tests.pro CONFIG+=release CONFIG-=debug
+            if ($LASTEXITCODE -ne 0) { throw 'Test configuration failed' }
+            mingw32-make -j2
+            if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
+            & ./release/renamer-tests.exe
+            if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          } finally { Pop-Location }
       - name: Build portable package
         shell: pwsh
         run: ./scripts/build-windows.ps1
