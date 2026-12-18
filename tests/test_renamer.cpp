@@ -62,6 +62,40 @@ private slots:
         QVERIFY(!error.isEmpty());
         QVERIFY(!r.applyChanges(&error));
     }
+    void undoRedo() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "", 1, 1, false, false);
+        r.setPrefix("x");
+        QString error;
+        QVERIFY(r.applyChanges(&error));
+        QVERIFY(r.canUndo());
+        QVERIFY(r.undo(&error));
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(r.canRedo());
+        QVERIFY(r.redo(&error));
+        QVERIFY(dir.exists("xa.txt"));
+        QVERIFY(!r.canRedo());
+    }
+    void undoCollision() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "", 1, 1, false, false);
+        r.setPrefix("x");
+        QString error;
+        QVERIFY(r.applyChanges(&error));
+        QVERIFY(create(dir.filePath("a.txt")));
+        QVERIFY(!r.undo(&error));
+        QVERIFY(r.canUndo());
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(dir.exists("xa.txt"));
+    }
     void occupiedDirectory() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
