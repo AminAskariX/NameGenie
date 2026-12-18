@@ -18,7 +18,7 @@
     <item>
      <widget class="QLabel" name="titleLabel">
       <property name="text">
-       <string><h1>NameGenie</h1></string>
+       <string>&lt;h1&gt;NameGenie&lt;/h1&gt;</string>
       </property>
       <property name="alignment">
        <set>Qt::AlignCenter</set>
