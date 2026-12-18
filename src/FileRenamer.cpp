@@ -111,7 +111,7 @@ bool FileRenamer::applyChanges(QString *error) {
     if (!execute(changes, error)) return false;
     undoStack.append(changes);
     redoStack.clear();
-    return true;
+    return finishHistory(error);
 }
 
 bool FileRenamer::undo(QString *error) {
@@ -120,14 +120,14 @@ bool FileRenamer::undo(QString *error) {
     for (auto &change : reverse) std::swap(change.original, change.target);
     if (!execute(reverse, error)) return false;
     redoStack.append(undoStack.takeLast());
-    return true;
+    return finishHistory(error);
 }
 
 bool FileRenamer::redo(QString *error) {
     if (!canRedo()) return false;
     if (!execute(redoStack.last(), error)) return false;
     undoStack.append(redoStack.takeLast());
-    return true;
+    return finishHistory(error);
 }
 
 bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
@@ -190,7 +190,6 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         if (!QFile::rename(dir.filePath(change.temporary), dir.filePath(change.target))) goto rollback;
         ++completed;
     }
-    if (!QFile::remove(journalPath) && error) *error = QStringLiteral("عملیات انجام شد اما حذف گزارش بازیابی ناموفق بود.");
     return true;
 rollback:
     bool restored = true;
@@ -456,5 +455,18 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
     if (!QFile::remove(path))
         return fail(QStringLiteral("Files restored, but recovery manifest could not be removed"));
     if (error) error->clear();
+    return true;
+}
+
+bool FileRenamer::finishHistory(QString *error) {
+    const QString path = QDir(folderPath).filePath(".namegenie-recovery.json");
+    if (historyCommit && !historyCommit(historySnapshot(), error)) {
+        if (error) *error = QStringLiteral("Files renamed, history commit failed; recovery manifest retained: ") + *error;
+        return false;
+    }
+    if (!QFile::remove(path)) {
+        if (error) *error = QStringLiteral("Files renamed and history updated, but manifest cleanup failed.");
+        return false;
+    }
     return true;
 }
