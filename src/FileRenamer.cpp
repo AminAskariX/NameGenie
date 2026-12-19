@@ -169,7 +169,11 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         entries.append(QJsonObject{{"original", change.original}, {"target", change.target},
             {"temporary", change.temporary}, {"sha256", QString::fromLatin1(change.digest.toHex())}});
     }
-    const QByteArray journalData = QJsonDocument(QJsonObject{{"schemaVersion", 1}, {"folder", dir.absolutePath()}, {"entries", entries}}).toJson();
+    const QByteArray journalData = QJsonDocument(QJsonObject{{"schemaVersion", 1}, {"folder", dir.absolutePath()}, {"entries", entries}, {"historyBefore", QString::fromLatin1(historySnapshot().toBase64())}}).toJson();
+    if (journalData.size() > 16 * 1024 * 1024) {
+        if (error) *error = QStringLiteral("Recovery journal exceeds safe size limit");
+        return false;
+    }
     QFile journal(journalPath);
     if (!journal.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
         if (error) *error = journal.errorString();
@@ -245,6 +249,11 @@ bool FileRenamer::exportHistory(const QString &path, QString *error) const {
 }
 
 bool FileRenamer::importHistory(const QString &path, QString *error) {
+    const QFileInfo journal(QDir(folderPath).filePath(".namegenie-recovery.json"));
+    if (journal.exists() || journal.isSymLink()) {
+        if (error) *error = QStringLiteral("Resolve recovery journal before importing history");
+        return false;
+    }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) {
         if (error) *error = QStringLiteral("Cannot read history report");
@@ -270,6 +279,7 @@ bool FileRenamer::restoreSnapshot(const QByteArray &data, QString *error) {
         return !name.isEmpty() && name != "." && name != ".." &&
             !name.contains(QRegularExpression(QStringLiteral(R"([/\\:*?"<>|\x00-\x1f])"))) &&
             !name.endsWith(' ') && !name.endsWith('.') &&
+            !name.startsWith(".namegenie-", Qt::CaseInsensitive) &&
             !QRegularExpression(QStringLiteral(R"(^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$))"),
                 QRegularExpression::CaseInsensitiveOption).match(name).hasMatch();
     };
@@ -450,8 +460,14 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
             fingerprint(original.absoluteFilePath()) != c.digest || temp.exists() || temp.isSymLink())
             return fail(QStringLiteral("Final verification failed; manifest retained"));
     }
-    // Existing history represents the pre-operation state because the interrupted
-    // transaction never returned success. Do not clear the undo/redo stacks.
+    // Restore the pre-operation history even if SQLite had already committed.
+    if (root.contains("historyBefore")) {
+        const auto before = QByteArray::fromBase64(root.value("historyBefore").toString().toLatin1());
+        if (!restoreSnapshot(before, error)) return false;
+        if (historyCommit && !historyCommit(historySnapshot(), error)) return false;
+    } else if (historyCommit) {
+        return fail(QStringLiteral("Legacy journal has no history snapshot; manual reconciliation required"));
+    }
     if (!QFile::remove(path))
         return fail(QStringLiteral("Files restored, but recovery manifest could not be removed"));
     if (error) error->clear();
