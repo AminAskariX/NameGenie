@@ -109,6 +109,10 @@ bool FileRenamer::applyChanges(QString *error) {
             return false;
         }
     }
+    if (undoStack.size() >= 1000) {
+        if (error) *error = QStringLiteral("History capacity reached; export history before further operations");
+        return false;
+    }
     if (!execute(changes, error)) return false;
     undoStack.append(changes);
     redoStack.clear();
@@ -311,7 +315,7 @@ bool FileRenamer::restoreSnapshot(const QByteArray &data, QString *error) {
     auto decode = [&](const QJsonValue &value, QVector<QVector<Change>> &stack) {
         if (!value.isArray() || value.toArray().size() > 1000) return false;
         for (const auto &batchValue : value.toArray()) {
-            if (!batchValue.isArray() || batchValue.toArray().isEmpty()) return false;
+            if (!batchValue.isArray() || batchValue.toArray().isEmpty() || batchValue.toArray().size() > 10000) return false;
             QVector<Change> batch;
             QSet<QString> sources, targets;
             for (const auto &entry : batchValue.toArray()) {
@@ -508,6 +512,11 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
 
 bool FileRenamer::finishHistory(QString *error) {
     const QString path = QDir(folderPath).filePath(".namegenie-recovery.json");
+    FileRenamer validated(folderPath);
+    if (!validated.restoreSnapshot(historySnapshot(), error)) {
+        if (error) *error = QStringLiteral("History exceeds validation limits; recovery manifest retained");
+        return false;
+    }
     if (historyCommit && !historyCommit(historySnapshot(), error)) {
         if (error) *error = QStringLiteral("Files renamed, history commit failed; recovery manifest retained: ") + *error;
         return false;
