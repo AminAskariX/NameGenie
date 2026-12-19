@@ -46,6 +46,7 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
         if (!part.trimmed().isEmpty()) filters << part.trimmed();
     if (filters.isEmpty()) filters << QStringLiteral("*");
     QStringList names = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Name);
+    names.erase(std::remove_if(names.begin(), names.end(), [](const QString &name) { return name.startsWith(".namegenie-", Qt::CaseInsensitive); }), names.end());
     if (!ascending) std::reverse(names.begin(), names.end());
     if (names.isEmpty()) {
         if (error) *error = QStringLiteral("فایلی برای تغییر نام پیدا نشد.");
@@ -75,7 +76,7 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
         const QString key = target.toCaseFolded();
         static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)"), QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression controls(QStringLiteral("[\\x00-\\x1f]"));
-        if (reserved.match(target).hasMatch() || controls.match(target).hasMatch() || target.toUtf8().size() > 255 || target.isEmpty() || target == "." || target == ".." ||
+        if (target.startsWith(".namegenie-", Qt::CaseInsensitive) || reserved.match(target).hasMatch() || controls.match(target).hasMatch() || target.toUtf8().size() > 255 || target.isEmpty() || target == "." || target == ".." ||
             target.contains('/') || target.contains('\\') || target.contains(':') ||
             target.contains('*') || target.contains('?') || target.contains('"') ||
             target.contains('<') || target.contains('>') || target.contains('|') ||
@@ -395,6 +396,13 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
     const QRegularExpression reserved(QStringLiteral(R"(^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$))"), QRegularExpression::CaseInsensitiveOption);
     const QRegularExpression temporaryPattern(QStringLiteral(R"(^\.namegenie-[0-9a-fA-F-]{36}\.tmp$)"));
     const QRegularExpression hexPattern("^[0-9a-fA-F]{64}$");
+    FileRenamer prior(folderPath);
+    if (root.contains("historyBefore")) {
+        if (!root.value("historyBefore").isString() || !prior.restoreSnapshot(QByteArray::fromBase64(root.value("historyBefore").toString().toLatin1()), error))
+            return fail(QStringLiteral("Invalid pre-operation history; no files changed"));
+    } else if (historyCommit) {
+        return fail(QStringLiteral("Legacy journal requires manual reconciliation; no files changed"));
+    }
     QVector<Change> pending, verified;
     QSet<QString> finalSources;
     QSet<QString> originals, targets, temps, occupied;
@@ -437,7 +445,7 @@ bool FileRenamer::recoverStagedFiles(QString *error) {
         pending.append(c);
     }
     // Reject overlapping rename chains for this conservative recovery mode.
-    for (const auto &key : finalSources)
+    for (const auto &key : targets)
         if (originals.contains(key)) return fail(QStringLiteral("Overlapping recovery chain; manual inspection required"));
     for (const auto &c : pending) {
         if (finalSources.contains(c.target.toCaseFolded())) {
