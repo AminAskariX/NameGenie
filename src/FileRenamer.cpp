@@ -171,6 +171,14 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         if (error) *error = QStringLiteral("Batch exceeds recovery entry limit");
         return false;
     }
+    // Until recovery supports cycles and case-only renames, do not create
+    // transactions that the recovery engine cannot safely reverse.
+    for (const auto &change : changes) {
+        if (foldedSources.contains(change.target.toCaseFolded())) {
+            if (error) *error = QStringLiteral("Overlapping or case-only rename requires unsupported recovery mode");
+            return false;
+        }
+    }
     QJsonArray entries;
     for (auto &change : changes) {
         do {
@@ -205,7 +213,10 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         ++staged;
     }
     for (auto &change : changes) {
-        if (!QFile::rename(dir.filePath(change.temporary), dir.filePath(change.target))) goto rollback;
+        const QFileInfo stagedFile(dir.filePath(change.temporary));
+        if (!stagedFile.isFile() || stagedFile.isSymLink() ||
+            fingerprint(stagedFile.absoluteFilePath()) != change.digest ||
+            !QFile::rename(stagedFile.absoluteFilePath(), dir.filePath(change.target))) goto rollback;
         ++completed;
     }
     return true;
