@@ -232,6 +232,23 @@ private slots:
         QVERIFY(!r.applyChanges(&error));
         QVERIFY(QDir(tmp.path()).exists("a.txt"));
     }
+    void overlappingChainRejected() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        QVERIFY(create(dir.filePath("xa.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        r.setPrefix("x");
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(dir.exists("xa.txt"));
+        QVERIFY(!dir.exists("xxa.txt"));
+        QVERIFY(!dir.exists(".namegenie-recovery.json"));
+    }
     void occupiedDirectory() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
