@@ -11,6 +11,21 @@
 
 [English](#english) · [فارسی](#persian) · [Releases](https://github.com/AminAskariX/NameGenie/releases) · [Issues](https://github.com/AminAskariX/NameGenie/issues)
 
+### Download for Windows x64 · دانلود نسخه ویندوز
+
+[![Latest stable release](https://img.shields.io/github/v/release/AminAskariX/NameGenie?label=stable&color=238636)](https://github.com/AminAskariX/NameGenie/releases/latest)
+
+[**Download Installer (.exe) · دانلود نصب‌کننده**](https://github.com/AminAskariX/NameGenie/releases/latest/download/NameGenie-Setup-x64.exe)
+
+[**Download Portable (.zip) · دانلود نسخه پرتابل**](https://github.com/AminAskariX/NameGenie/releases/latest/download/NameGenie-windows-x64.zip)
+
+[All release files and SHA-256 checksums · فایل‌های انتشار و هش‌ها](https://github.com/AminAskariX/NameGenie/releases/latest)
+
+No compiler or Qt installation required · بدون نیاز به کامپایلر یا نصب Qt
+
+**Note:** The installer is unsigned. · نصب‌کننده امضای دیجیتال ندارد.
+
+
 </div>
 
 <a id="english"></a>
