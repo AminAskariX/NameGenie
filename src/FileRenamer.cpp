@@ -139,8 +139,13 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         if (error) *error = QStringLiteral("گزارش عملیات ناقص وجود دارد؛ قبل از ادامه آن را بررسی کنید.");
         return false;
     }
-    QSet<QString> sources, targets;
+    QSet<QString> sources, targets, foldedSources;
     for (const auto &change : changes) {
+        if (foldedSources.contains(change.original.toCaseFolded())) {
+            if (error) *error = QStringLiteral("Case-insensitive source collision");
+            return false;
+        }
+        foldedSources.insert(change.original.toCaseFolded());
         const QFileInfo info(dir.filePath(change.original));
         if (!info.isFile() || info.isSymLink()) {
             if (error) *error = QStringLiteral("فایل مبدا موجود نیست یا معتبر نیست: %1").arg(change.original);
@@ -162,6 +167,10 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         }
         targets.insert(key);
     }
+    if (changes.size() > 10000) {
+        if (error) *error = QStringLiteral("Batch exceeds recovery entry limit");
+        return false;
+    }
     QJsonArray entries;
     for (auto &change : changes) {
         do {
@@ -170,6 +179,8 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         entries.append(QJsonObject{{"original", change.original}, {"target", change.target},
             {"temporary", change.temporary}, {"sha256", QString::fromLatin1(change.digest.toHex())}});
     }
+    FileRenamer prior(folderPath);
+    if (!prior.restoreSnapshot(historySnapshot(), error)) return false;
     const QByteArray journalData = QJsonDocument(QJsonObject{{"schemaVersion", 1}, {"folder", dir.absolutePath()}, {"entries", entries}, {"historyBefore", QString::fromLatin1(historySnapshot().toBase64())}}).toJson();
     if (journalData.size() > 16 * 1024 * 1024) {
         if (error) *error = QStringLiteral("Recovery journal exceeds safe size limit");
@@ -188,7 +199,9 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
     journal.close();
     int staged = 0, completed = 0;
     for (auto &change : changes) {
-        if (!QFile::rename(dir.filePath(change.original), dir.filePath(change.temporary))) goto rollback;
+        const QFileInfo source(dir.filePath(change.original));
+        if (!source.isFile() || source.isSymLink() || fingerprint(source.absoluteFilePath()) != change.digest ||
+            !QFile::rename(dir.filePath(change.original), dir.filePath(change.temporary))) goto rollback;
         ++staged;
     }
     for (auto &change : changes) {
