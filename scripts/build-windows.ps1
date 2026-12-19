@@ -15,6 +15,9 @@ try {
     & windeployqt --release --no-translations (Join-Path $stage 'NameGenie.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Deployment failed' }
     Copy-Item (Join-Path $root 'LICENSE') $stage -Force
+    Copy-Item (Join-Path $root 'release-version.txt') $stage -Force
+    Copy-Item (Join-Path $root 'installer/legal') (Join-Path $stage 'legal') -Recurse -Force
+    Copy-Item (Join-Path $root 'installer/languages/LICENSE.txt') (Join-Path $stage 'legal/Inno-Farsi-LICENSE.txt') -Force
     Compress-Archive -Path "$stage/*" -DestinationPath "$stage.zip" -Force
     Get-FileHash "$stage.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  NameGenie-windows-x64.zip" } | Set-Content "$stage.zip.sha256" -Encoding ascii
 } finally { Pop-Location }

@@ -6,3 +6,5 @@ TARGET = renamer-tests
 SOURCES += test_renamer.cpp ../src/FileRenamer.cpp
 HEADERS += ../src/FileRenamer.h
 HEADERS += ../src/HistoryStore.h
+
+HEADERS += ../src/Localization.h

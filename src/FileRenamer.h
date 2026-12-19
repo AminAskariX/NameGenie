@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QStringList>
 #include <QVector>
+#include <QPair>
 class FileRenamer {
 public:
     explicit FileRenamer(const QString &folderPath);
@@ -13,6 +14,7 @@ public:
     void setSuffix(const QString &value);
     void setNumbering(bool ascending);
     void setAdvanced(const QString &search, const QString &replacement, bool regex, const QString &filter, int start, int padding, bool normalize, bool numbered);
+    QVector<QPair<QString, QString>> previewPairs(QString *error = nullptr) const;
     QStringList previewChanges(QString *error = nullptr) const;
     bool applyChanges(QString *error = nullptr);
     bool undo(QString *error = nullptr);

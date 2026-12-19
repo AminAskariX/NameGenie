@@ -5,5 +5,6 @@ TEMPLATE = app
 SOURCES += src/main.cpp \
            src/FileRenamer.cpp
 HEADERS += src/FileRenamer.h
-FORMS += src/NameGenie.ui
+HEADERS += src/Localization.h
+VERSION = $cat($PWD/release-version.txt)
 HEADERS += src/HistoryStore.h

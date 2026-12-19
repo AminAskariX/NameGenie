@@ -1,26 +1,25 @@
-# NameGenie v0.2.0
+# NameGenie v0.3.0 — Bilingual desktop release
 
 ## English
 
-First stable Windows x64 release of the advanced batch renaming utility.
+- Redesigned two-pane desktop workspace with a compact header, structured before/after preview table, responsive rule pane and explicit preview invalidation.
+- Live English and Persian (LTR/RTL) language switching, light/dark themes and locally saved preferences.
+- Localized application messages and keyboard shortcuts; localized Qt common dialog controls where covered. The underlying OS or Qt may still show some diagnostics in the system language.
+- Bilingual installer and uninstaller (English/Farsi), welcome, information, MIT license, safe-use/privacy guidance and completion pages. The installer language initializes the application unless a preference already exists.
+- Drive roots, common Windows system locations and the installation directory are protected against renaming. These checks do not replace backups or permissions.
+- Automated Windows checks cover regression tests, portable and installed startups in both languages, language handoff, live direction and theme switching, preview invalidation, SQLite and uninstall.
 
-- Prefixes, suffixes, literal/regex replacement, wildcard filters and configurable numbering.
-- Persian character normalization and preview before applying changes.
-- Persistent per-folder undo/redo with local SQLite and trusted JSON history import/export.
-- SHA-256 content fingerprints, destination checks, two-stage renames and conservative recovery of interrupted operations.
-- Portable ZIP and per-user Inno Setup installer, with SHA-256 checksums.
-
-Download the installer or extract the entire portable ZIP. This release requires the automated Windows regression, startup, installation and uninstall checks. The installer is unsigned; full manual UI coverage and power-loss durability are not guaranteed. Back up important files. Case-only and overlapping rename chains are intentionally rejected.
+The installer is unsigned; full manual visual validation, independent malware scanning and complete power-loss recovery validation remain outside this automated test suite. No additional legal restrictions beyond MIT are introduced. Persian installer translation: Peyman Mohammadi (MIT).
 
 ## فارسی
 
-نخستین انتشار پایدار ویندوز x64 ابزار تغییر نام گروهی NameGenie.
+- فضای کاری دوپنجره‌ای با جدول نام‌های اصلی و پیشنهادی، نوار کنترل فشرده و ابطال پیش‌نمایش در صورت تغییر قوانین.
+- تغییر زنده فارسی و انگلیسی، راست‌چین/چپ‌چین، تم روشن و تیره و ذخیره تنظیمات محلی.
+- ترجمه پیام‌های اختصاصی برنامه و کنترل‌های رایج پنجره‌های Qt؛ برخی پیام‌های سیستم یا Qt ممکن است با زبان سیستم نمایش داده شوند.
+- نصب‌کننده و حذف‌کننده دوزبانه با اطلاعات، شرایط MIT، حریم خصوصی، راهنمای استفاده ایمن و صفحه پایان؛ انتقال زبان نصب به اجرای اولیه.
+- محافظت ریشه درایو، پوشه‌های سیستمی رایج ویندوز و مسیر نصب در موتور تغییر نام.
+- تست‌های خودکار رگرسیون، اجرا، نصب، زبان‌ها، تغییر جهت و تم، پیش‌نمایش، SQLite و حذف نصب.
 
-- قوانین پیشرفته نام‌گذاری، فیلتر، Regex، شماره‌گذاری و اصلاح نویسه‌های فارسی.
-- پیش‌نمایش، بازگردانی و اجرای مجدد با تاریخچه محلی SQLite و گزارش JSON.
-- کنترل تداخل مقصد، اثر انگشت SHA-256 و بازیابی محافظه‌کارانه عملیات ناقص.
-- نسخه پرتابل و نصب‌کننده مستقل همراه فایل‌های بررسی SHA-256.
-
-نصب‌کننده امضای دیجیتال ندارد. نسخه پرتابل را کامل استخراج کنید. تست‌های خودکار جایگزین بررسی دستی تمام رابط نیستند؛ از فایل‌های مهم پشتیبان تهیه کنید و گزارش بازیابی را پیش از بررسی حذف نکنید.
+نصب‌کننده امضای دیجیتال ندارد. بررسی بصری دستی کامل، اسکن مستقل بدافزار و بازیابی قطعی پس از قطع برق همچنان انجام نشده‌اند. حقوق مجوز MIT بدون محدودیت جدید حفظ می‌شود.
 
 **PERSIAN ROOTS. DIGITAL FUTURE. — ریشه‌های ایرانی، آینده دیجیتال.**

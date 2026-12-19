@@ -50,8 +50,13 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 | Rollback and recovery | Two-stage rename, SHA-256 fingerprints, and a pre-operation recovery journal |
 | History | Local SQLite history and JSON import/export |
 | Extension preservation | Retain the original final extension |
+| Bilingual workspace | English / فارسی with live LTR/RTL switching and saved preference |
+| Appearance and preview | Light / dark themes, split-pane rules, verified original/proposed name table |
+| Installer | English and Persian wizard, license, privacy and safe-use information, initial language handoff |
 
 ### Quick start
+
+Choose English or فارسی and a light or dark appearance in the header. Preferences are saved locally. Setup includes a bilingual information page and MIT license acceptance; its language becomes the initial app language unless a saved preference exists.
 
 1. Select a folder.
 2. Configure filters and naming rules.
@@ -96,7 +101,7 @@ Use the history toolbar to save a versioned JSON snapshot of undo/redo batches. 
 
 ### Safety and limitations
 
-Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 files are rejected. Power-loss durability is not guaranteed. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
+Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 files are rejected. Power-loss durability is not guaranteed. System, installation and drive-root folders are rejected; still review previews and never process other applications’ or important system-related files. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
 
 ### Repository structure
 
@@ -117,7 +122,7 @@ Back up important files. Rollback is best effort. Undo/redo history is persisted
 - [x] Successful Windows CI build and package generation
 - [x] Persistent undo/redo and keyboard shortcuts
 - [x] Conservative interrupted-operation recovery and JSON history
-- [ ] Bilingual UI, light/dark themes and interactive preview
+- [x] Bilingual UI, light/dark themes and interactive preview
 - [ ] Presets, recursive processing, metadata and CLI
 
 <a id="persian"></a>
@@ -144,8 +149,13 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 | بازگردانی خطا | تغییر نام دومرحله‌ای، اثر انگشت SHA-256 و گزارش بازیابی پیش از عملیات |
 | تاریخچه | ذخیره محلی SQLite و ورود و خروج JSON |
 | حفظ پسوند | حفظ آخرین پسوند اصلی فایل |
+| رابط دوزبانه | فارسی و انگلیسی با تغییر زنده RTL/LTR و ذخیره انتخاب |
+| ظاهر و پیش‌نمایش | تم روشن/تیره، فضای کاری دوپنجره‌ای و جدول نام اصلی و پیشنهادی |
+| نصب‌کننده | مراحل فارسی و انگلیسی، متن مجوز، اطلاعات حریم خصوصی و ایمنی، انتقال زبان اولیه |
 
 ### شروع کار
+
+از بالای برنامه زبان فارسی یا انگلیسی و تم روشن یا تیره را انتخاب کنید. تنظیمات محلی ذخیره می‌شوند. نصب‌کننده دوزبانه شامل اطلاعات و پذیرش مجوز MIT است و زبان انتخابی نصب را در اجرای اولیه به برنامه منتقل می‌کند؛ انتخاب قبلی کاربر حفظ می‌شود.
 
 ۱. پوشه را انتخاب کنید.  
 ۲. فیلترها و قوانین نام‌گذاری را تنظیم کنید.  
@@ -181,7 +191,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### امنیت و محدودیت‌ها
 
-از فایل‌های مهم نسخه پشتیبان تهیه کنید. تاریخچه Undo/Redo هر پوشه در SQLite به‌صورت محلی ذخیره می‌شود. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد. در عملیات ناقص، گزارش `.namegenie-recovery.json` برای بررسی و بازگردانی محافظه‌کارانه باقی می‌ماند؛ آن را پیش از بررسی حذف نکنید. تغییر فقط بزرگی و کوچکی حروف، زنجیره نام‌های هم‌پوشان و عملیات بیش از ۱۰٬۰۰۰ فایل پذیرفته نمی‌شود. بازیابی قطعی پس از قطع برق تضمین نمی‌شود. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست آغاز به کار و نصب خودکار پیش‌نیاز انتشار است؛ این تست‌ها جایگزین بررسی دستی کامل رابط نیستند.
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. تاریخچه Undo/Redo هر پوشه در SQLite به‌صورت محلی ذخیره می‌شود. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد. در عملیات ناقص، گزارش `.namegenie-recovery.json` برای بررسی و بازگردانی محافظه‌کارانه باقی می‌ماند؛ آن را پیش از بررسی حذف نکنید. تغییر فقط بزرگی و کوچکی حروف، زنجیره نام‌های هم‌پوشان و عملیات بیش از ۱۰٬۰۰۰ فایل پذیرفته نمی‌شود. بازیابی قطعی پس از قطع برق تضمین نمی‌شود. موتور از پردازش پوشه‌های سیستمی، محل نصب و ریشه درایو جلوگیری می‌کند؛ با این حال فایل‌های متعلق به سایر برنامه‌ها را تغییر نام ندهید. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست آغاز به کار و نصب خودکار پیش‌نیاز انتشار است؛ این تست‌ها جایگزین بررسی دستی کامل رابط نیستند.
 
 ### نقشه راه
 
@@ -192,7 +202,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 - [x] ساخت موفق بسته‌های ویندوز در CI
 - [x] تاریخچه دائمی بازگردانی و اجرای مجدد
 - [x] بازیابی محافظه‌کارانه عملیات ناقص و تاریخچه JSON
-- [ ] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
+- [x] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
 - [ ] الگوهای آماده، زیرپوشه‌ها، متادیتا و خط فرمان
 
 </div>
@@ -207,7 +217,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 [GitHub](https://github.com/AminAskariX) · [AminAskariX.ir](https://AminAskariX.ir)
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). The installer’s Persian translation uses Peyman Mohammadi’s [Inno Setup translations](https://github.com/peymanr34/inno-setup-translations) (MIT), with attribution in the packaged license files.
 
 **PERSIAN ROOTS. DIGITAL FUTURE.**
 

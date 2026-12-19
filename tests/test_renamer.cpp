@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QDir>
 #include "../src/FileRenamer.h"
+#include "../src/Localization.h"
 
 class RenamerTest : public QObject {
     Q_OBJECT
@@ -261,6 +262,42 @@ private slots:
         QString error;
         QVERIFY(!r.applyChanges(&error));
         QVERIFY(dir.exists("a.txt"));
+    }
+    void structuredPreview() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        const QString name = QStringLiteral("a  →  b.txt");
+        QVERIFY(create(dir.filePath(name)));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        r.setPrefix("new_");
+        QString error;
+        const auto pairs = r.previewPairs(&error);
+        QCOMPARE(pairs.size(), 1);
+        QCOMPARE(pairs.first().first, name);
+        QCOMPARE(pairs.first().second, QStringLiteral("new_") + name);
+    }
+    void localizedErrors() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        FileRenamer r(tmp.path());
+        QString english, persian;
+        ng::persian() = false;
+        r.previewPairs(&english);
+        ng::persian() = true;
+        r.previewPairs(&persian);
+        ng::persian() = false;
+        QVERIFY(!english.isEmpty() && !persian.isEmpty());
+        QVERIFY(english != persian);
+    }
+    void rootFolderProtected() {
+        FileRenamer r(QDir::rootPath());
+        QString error;
+        QVERIFY(r.previewPairs(&error).isEmpty());
+        QVERIFY(error.contains("protected"));
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(!r.recoverStagedFiles(&error));
     }
 };
 QTEST_GUILESS_MAIN(RenamerTest)
