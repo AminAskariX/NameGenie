@@ -192,6 +192,46 @@ private slots:
         QVERIFY(!dir.exists("xa.txt"));
         QVERIFY(!QFile::exists(journal));
     }
+    void historyCommitFailureRecovery() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("a.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        r.setPrefix("x");
+        r.setHistoryCommit([](const QByteArray &, QString *error) {
+            if (error) *error = "simulated storage failure";
+            return false;
+        });
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(dir.exists("xa.txt"));
+        QVERIFY(dir.exists(".namegenie-recovery.json"));
+        FileRenamer restarted(tmp.path());
+        QByteArray saved;
+        restarted.setHistoryCommit([&](const QByteArray &snapshot, QString *) {
+            saved = snapshot;
+            return true;
+        });
+        QVERIFY2(restarted.recoverStagedFiles(&error), qPrintable(error));
+        QVERIFY(dir.exists("a.txt"));
+        QVERIFY(!dir.exists("xa.txt"));
+        QVERIFY(!dir.exists(".namegenie-recovery.json"));
+        QVERIFY(!restarted.canUndo());
+        QVERIFY(!saved.isEmpty());
+    }
+    void reservedInternalTarget() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(create(QDir(tmp.path()).filePath("a.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        r.setPrefix(".namegenie-");
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(QDir(tmp.path()).exists("a.txt"));
+    }
     void occupiedDirectory() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
