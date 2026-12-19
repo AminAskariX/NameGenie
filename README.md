@@ -31,7 +31,9 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 | Persian normalization | Convert Arabic Yeh, Kaf and Arabic-Indic digits to Persian forms |
 | Preview | Review proposed names before confirmation |
 | Safety | Reject invalid names, duplicate targets and occupied unselected destinations |
-| Rollback | Two-stage rename with best-effort restoration on failure |
+| Undo / Redo | Multi-step persistent per-folder history with keyboard shortcuts and destination checks |
+| Rollback and recovery | Two-stage rename, SHA-256 fingerprints, and a pre-operation recovery journal |
+| History | Local SQLite history and JSON import/export |
 | Extension preservation | Retain the original final extension |
 
 ### Quick start
@@ -52,7 +54,7 @@ Examples (numbering disabled unless shown):
 
 ### Windows downloads and build
 
-The portable ZIP and installer are configured in [Windows executable CI](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml). Download artifacts after a successful run. These packages are under development; availability and successful compilation are not yet confirmed.
+Download the Windows x64 installer or portable ZIP from [GitHub Releases](https://github.com/AminAskariX/NameGenie/releases). If a new release is still being built, check [Windows executable CI](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) for its status. The release workflow requires regression tests, portable and installed application launch checks, uninstall, and SHA-256 verification before publication.
 
 Install Qt 6.8.3, MinGW 13.1 x64 and optionally Inno Setup 6. Add qmake, mingw32-make and windeployqt to PATH.
 
@@ -69,13 +71,17 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 
 Extract the portable package before launching NameGenie.exe. It is not a standalone single-file executable. Alternatively, open NameGenie.pro in Qt Creator and select a compatible kit.
 
-### Automated beta releases
+### Stable release process
 
-After merging into main, successful regression tests, Windows packaging and SHA-256 verification are required before publication. The workflow creates a sequential `v0.2.0-beta.N` tag and GitHub-generated release notes, with the portable ZIP, installer and checksums attached. Pull requests never publish releases. Stable releases remain a separate decision.
+`release-version.txt` defines the release version. A successful build on `main` can publish that version once, with the installer, portable ZIP and both checksums attached. Pull requests and development branches never publish. A published version is never overwritten; bump `release-version.txt` and update `RELEASE_NOTES.md` for the next release.
+
+### History export
+
+Use the history toolbar to save a versioned JSON snapshot of undo/redo batches. Reports contain folder paths, filenames and SHA-256 fingerprints; keep them private if needed. Trusted reports can be imported for the same folder. SQLite restores per-folder history automatically when reopening a folder.
 
 ### Safety and limitations
 
-Back up important files. Rollback is best effort, not persistent undo or crash recovery. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Windows runtime validation is pending.
+Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 files are rejected. Power-loss durability is not guaranteed. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
 
 ### Repository structure
 
@@ -93,8 +99,9 @@ Back up important files. Rollback is best effort, not persistent undo or crash r
 - [x] Persian filename normalization
 - [x] Portable build and installer configuration
 - [x] Regression test suite and automatic beta release configuration
-- [ ] Verified Windows packages and successful CI execution
-- [ ] Persistent undo/redo and operation history
+- [x] Successful Windows CI build and package generation
+- [x] Persistent undo/redo and keyboard shortcuts
+- [x] Conservative interrupted-operation recovery and JSON history
 - [ ] Bilingual UI, light/dark themes and interactive preview
 - [ ] Presets, recursive processing, metadata and CLI
 
@@ -118,7 +125,9 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 | اصلاح نویسه‌های فارسی | تبدیل ی، ک و اعداد عربی به معادل فارسی |
 | پیش‌نمایش | بررسی نام پیشنهادی قبل از تأیید |
 | ایمنی | تشخیص نام نامعتبر، مقصد تکراری و تداخل با فایل‌های انتخاب‌نشده |
-| بازگردانی خطا | تغییر نام دومرحله‌ای و تلاش برای بازگردانی در صورت شکست |
+| Undo / Redo | تاریخچه دائمی چندمرحله‌ای هر پوشه با میان‌بر و بررسی مقصد |
+| بازگردانی خطا | تغییر نام دومرحله‌ای، اثر انگشت SHA-256 و گزارش بازیابی پیش از عملیات |
+| تاریخچه | ذخیره محلی SQLite و ورود و خروج JSON |
 | حفظ پسوند | حفظ آخرین پسوند اصلی فایل |
 
 ### شروع کار
@@ -141,19 +150,23 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### نصب و کامپایل
 
-نسخه پرتابل و نصب‌کننده ویندوز در [GitHub Actions](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) پیکربندی شده‌اند. پس از اجرای موفق، بسته‌ها از بخش Artifacts قابل دریافت خواهند بود. ساخت موفق و اجرای واقعی هنوز تأیید نشده است.
+نصب‌کننده و نسخه پرتابل ویندوز x64 را از [GitHub Releases](https://github.com/AminAskariX/NameGenie/releases) دریافت کنید. وضعیت ساخت نسخه جدید در [GitHub Actions](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) قابل مشاهده است. انتشار پایدار به موفقیت تست‌های رگرسیون، اجرای نسخه پرتابل و نصب‌شده، حذف نصب و اعتبارسنجی SHA-256 وابسته است.
 
 برای ساخت محلی، Qt 6.8.3، کیت MinGW 13.1 x64 و در صورت نیاز Inno Setup 6 را نصب کنید. دستورهای بخش انگلیسی را اجرا کنید یا پروژه را در Qt Creator باز کنید.
 
 نسخه پرتابل را ابتدا استخراج کنید؛ فایل اجرایی به DLLهای همراه نیاز دارد. نصب‌کننده برای نصب در حساب کاربر و بدون نیاز به دسترسی مدیر طراحی شده است.
 
-### انتشار خودکار نسخه بتا
+### فرایند انتشار پایدار
 
-پس از ادغام در main، انتشار تنها پس از موفقیت تست‌ها، ساخت بسته‌های ویندوز و بررسی SHA-256 انجام می‌شود. شماره بتا به‌صورت متوالی افزایش می‌یابد و توضیحات انتشار از تغییرات GitHub تولید می‌شوند. درخواست‌های مشارکت نسخه منتشر نمی‌کنند. انتشار پایدار نیازمند تصمیم جداگانه است.
+شماره نسخه در `release-version.txt` ثبت می‌شود. پس از موفقیت کنترل‌ها روی شاخه اصلی، نسخه فقط یک‌بار همراه با نصب‌کننده، بسته پرتابل و دو فایل بررسی اصالت منتشر می‌شود. شاخه توسعه و درخواست ادغام نسخه منتشر نمی‌کنند. برای نسخه بعدی شماره نسخه و `RELEASE_NOTES.md` باید به‌روزرسانی شوند؛ نسخه منتشرشده بازنویسی نمی‌شود.
+
+### خروجی تاریخچه
+
+از نوار ابزار تاریخچه می‌توانید گزارش JSON شامل مسیر پوشه، نام فایل‌ها و اثر انگشت SHA-256 ذخیره کنید. گزارش ممکن است اطلاعات خصوصی داشته باشد. ورود گزارش معتبر برای همان پوشه و بازیابی خودکار تاریخچه محلی SQLite هنگام بازکردن پوشه پشتیبانی می‌شود.
 
 ### امنیت و محدودیت‌ها
 
-از فایل‌های مهم نسخه پشتیبان تهیه کنید. بازگردانی فعلی تضمین بازیابی پس از قطع برق یا بسته‌شدن برنامه نیست. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست اجرایی ویندوز هنوز انجام نشده است.
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. تاریخچه Undo/Redo هر پوشه در SQLite به‌صورت محلی ذخیره می‌شود. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد. در عملیات ناقص، گزارش `.namegenie-recovery.json` برای بررسی و بازگردانی محافظه‌کارانه باقی می‌ماند؛ آن را پیش از بررسی حذف نکنید. تغییر فقط بزرگی و کوچکی حروف، زنجیره نام‌های هم‌پوشان و عملیات بیش از ۱۰٬۰۰۰ فایل پذیرفته نمی‌شود. بازیابی قطعی پس از قطع برق تضمین نمی‌شود. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست آغاز به کار و نصب خودکار پیش‌نیاز انتشار است؛ این تست‌ها جایگزین بررسی دستی کامل رابط نیستند.
 
 ### نقشه راه
 
@@ -161,8 +174,9 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 - [x] اصلاح نویسه‌های فارسی
 - [x] پیکربندی ساخت پرتابل و نصب‌کننده
 - [x] مجموعه تست‌های رگرسیون و تنظیم انتشار خودکار بتا
-- [ ] تأیید بسته‌های ویندوز و اجرای موفق CI
-- [ ] تاریخچه و بازگردانی پایدار عملیات
+- [x] ساخت موفق بسته‌های ویندوز در CI
+- [x] تاریخچه دائمی بازگردانی و اجرای مجدد
+- [x] بازیابی محافظه‌کارانه عملیات ناقص و تاریخچه JSON
 - [ ] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
 - [ ] الگوهای آماده، زیرپوشه‌ها، متادیتا و خط فرمان
 
