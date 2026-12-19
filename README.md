@@ -73,7 +73,7 @@ Extract the portable package before launching NameGenie.exe. It is not a standal
 
 ### Stable release process
 
-`VERSION` defines the release version. A successful build on `main` can publish that version once, with the installer, portable ZIP and both checksums attached. Pull requests and development branches never publish. A published version is never overwritten; bump `VERSION` and update `RELEASE_NOTES.md` for the next release.
+`release-version.txt` defines the release version. A successful build on `main` can publish that version once, with the installer, portable ZIP and both checksums attached. Pull requests and development branches never publish. A published version is never overwritten; bump `release-version.txt` and update `RELEASE_NOTES.md` for the next release.
 
 ### History export
 
@@ -158,7 +158,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### فرایند انتشار پایدار
 
-شماره نسخه در `VERSION` ثبت می‌شود. پس از موفقیت کنترل‌ها روی شاخه اصلی، نسخه فقط یک‌بار همراه با نصب‌کننده، بسته پرتابل و دو فایل بررسی اصالت منتشر می‌شود. شاخه توسعه و درخواست ادغام نسخه منتشر نمی‌کنند. برای نسخه بعدی شماره نسخه و `RELEASE_NOTES.md` باید به‌روزرسانی شوند؛ نسخه منتشرشده بازنویسی نمی‌شود.
+شماره نسخه در `release-version.txt` ثبت می‌شود. پس از موفقیت کنترل‌ها روی شاخه اصلی، نسخه فقط یک‌بار همراه با نصب‌کننده، بسته پرتابل و دو فایل بررسی اصالت منتشر می‌شود. شاخه توسعه و درخواست ادغام نسخه منتشر نمی‌کنند. برای نسخه بعدی شماره نسخه و `RELEASE_NOTES.md` باید به‌روزرسانی شوند؛ نسخه منتشرشده بازنویسی نمی‌شود.
 
 ### خروجی تاریخچه
 

@@ -29,6 +29,9 @@ try {
     $uninstaller = Get-ChildItem -LiteralPath $installed -Filter 'unins*.exe' | Select-Object -First 1
     if (!$uninstaller) { throw 'Uninstaller missing' }
     Invoke-CheckedProcess $uninstaller.FullName @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') $work
+    # Inno Setup may delegate uninstall to a temporary child process.
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Test-Path (Join-Path $installed 'NameGenie.exe')) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
     if (Test-Path (Join-Path $installed 'NameGenie.exe')) { throw 'Executable was not uninstalled' }
     Write-Host 'Portable launch, installed launch, SQLite persistence and uninstall succeeded.'
 } finally {

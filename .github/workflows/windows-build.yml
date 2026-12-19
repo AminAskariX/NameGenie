@@ -23,7 +23,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $version = (Get-Content VERSION -Raw).Trim()
+          $version = (Get-Content release-version.txt -Raw).Trim()
           if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Invalid stable version' }
           "version=$version" >> $env:GITHUB_OUTPUT
       - uses: jurplel/install-qt-action@v4
