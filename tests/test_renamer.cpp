@@ -332,10 +332,128 @@ private slots:
         QVERIFY(!r.applyChanges(&error));
         QVERIFY(dir.exists("one.txt") && dir.exists("two.txt"));
     }
+    void inventoryWithoutRules() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("one.txt")));
+        QVERIFY(create(dir.filePath("photo.jpg")));
+        QVERIFY(dir.mkdir("Project.v1"));
+        QVERIFY(create(dir.filePath("Project.v1/child.txt")));
+        FileRenamer r(tmp.path());
+        r.setAdvanced("", "", false, "", 1, 1, false, false);
+        r.setScope(FileRenamer::Scope::Both);
+        QString error;
+        QCOMPARE(r.matchingEntries(&error).size(),3);
+        QVERIFY(error.isEmpty());
+        QVERIFY(r.previewPairs(&error).isEmpty());
+        r.setScope(FileRenamer::Scope::Folders);
+        const auto entries=r.matchingEntries(&error);
+        QCOMPARE(entries.size(),1);
+        QVERIFY(entries.first().directory);
+        QCOMPARE(entries.first().name,QString("Project.v1"));
+        r.setScope(FileRenamer::Scope::Files);
+        r.setAdvanced("", "", false, "*.jpg", 1, 1, false, false);
+        QCOMPARE(r.matchingEntries(&error).size(),1);
+        QCOMPARE(r.matchingEntries().first().name,QString("photo.jpg"));
+    }
+    void independentMixedFolderRulesUndoRedo() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(dir.mkdir("Project.v1"));
+        QVERIFY(create(dir.filePath("Project.v1/child.txt")));
+        QVERIFY(create(dir.filePath("report.txt")));
+        FileRenamer r(tmp.path());
+        r.setScope(FileRenamer::Scope::Both);
+        r.setPrefix("file_");
+        r.setAdvanced("", "", false, "*.txt", 5, 2, false, true);
+        r.setFolderRules("folder_", "", "", "", false, "Project*", 1, 2, false, true);
+        QString error;
+        QCOMPARE(r.previewPairs(&error).size(),2);
+        QVERIFY2(r.applyChanges(&error),qPrintable(error));
+        QVERIFY(dir.exists("folder_Project.v101/child.txt"));
+        QVERIFY(dir.exists("file_report05.txt"));
+        QVERIFY(!dir.exists("Project.v1"));
+        const auto snapshot=r.historySnapshot();
+        FileRenamer reopened(tmp.path());
+        QVERIFY2(reopened.restoreSnapshot(snapshot,&error),qPrintable(error));
+        QVERIFY2(reopened.undo(&error),qPrintable(error));
+        QVERIFY(dir.exists("Project.v1/child.txt"));
+        QVERIFY(dir.exists("report.txt"));
+        QVERIFY2(reopened.redo(&error),qPrintable(error));
+        QVERIFY(dir.exists("folder_Project.v101/child.txt"));
+    }
+    void folderCollisionAndSelection() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(dir.mkdir("A"));
+        QVERIFY(dir.mkdir("B"));
+        QVERIFY(create(dir.filePath("new_A")));
+        FileRenamer r(tmp.path());
+        r.setScope(FileRenamer::Scope::Folders);
+        r.setSelectedFiles({"A"});
+        r.setFolderRules("new_", "", "", "", false, "", 1, 2, false, false);
+        QString error;
+        QVERIFY(r.previewPairs(&error).isEmpty());
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(dir.exists("A") && dir.exists("B"));
+        QVERIFY(QFile::remove(dir.filePath("new_A")));
+        QVERIFY2(r.applyChanges(&error),qPrintable(error));
+        QVERIFY(dir.exists("new_A") && dir.exists("B"));
+        QVERIFY(!dir.exists("new_B"));
+        // A replacement folder at the old destination is not the original object.
+        QVERIFY(dir.rename("new_A","moved_away"));
+        QVERIFY(dir.mkdir("new_A"));
+        QVERIFY(!r.undo(&error));
+        QVERIFY(dir.exists("new_A") && dir.exists("moved_away"));
+    }
+    void folderJournalRecovery() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(dir.mkdir("Project"));
+        QVERIFY(create(dir.filePath("Project/keep.txt")));
+        FileRenamer r(tmp.path());
+        r.setScope(FileRenamer::Scope::Folders);
+        r.setFolderRules("new_", "", "", "", false, "", 1, 2, false, false);
+        r.setHistoryCommit([](const QByteArray &, QString *error){ if(error)*error="storage failure"; return false; });
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(dir.exists("new_Project/keep.txt"));
+        QVERIFY(dir.exists(".namegenie-recovery.json"));
+        FileRenamer restarted(tmp.path());
+        const auto report=restarted.inspectRecovery(&error);
+        QVERIFY2(!report.isEmpty(),qPrintable(error));
+        restarted.setHistoryCommit([](const QByteArray &, QString *){return true;});
+        QVERIFY2(restarted.recoverStagedFiles(&error),qPrintable(error));
+        QVERIFY(dir.exists("Project/keep.txt"));
+        QVERIFY(!dir.exists("new_Project"));
+        QVERIFY(!dir.exists(".namegenie-recovery.json"));
+    }
+    void pendingChildJournalProtectsFolder() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(dir.mkdir("Project"));
+        QVERIFY(create(dir.filePath("Project/.namegenie-recovery.json")));
+        FileRenamer r(tmp.path());
+        r.setScope(FileRenamer::Scope::Folders);
+        r.setFolderRules("new_", "", "", "", false, "", 1, 2, false, false);
+        QString error;
+        QVERIFY(r.previewPairs(&error).isEmpty());
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(dir.exists("Project/.namegenie-recovery.json"));
+    }
     void validateNamingTemplates() {
         QJsonObject p{{"name","Photos"},{"prefix","IMG_"},{"suffix",""},{"search",""},{"replacement",""},
             {"filter","*.jpg"},{"regex",false},{"normalize",false},{"numbered",true},{"ascending",true},{"start",1},{"digits",3}};
         QVERIFY(ng::validPreset(p));
+        auto mixed=p; mixed["scope"]=2; mixed["folderRules"]=p;
+        QVERIFY(ng::validPreset(mixed));
+        mixed["scope"]=99;
+        QVERIFY(!ng::validPreset(mixed));
         auto duplicate = p; duplicate["name"] = "photos";
         auto invalid = p; invalid["digits"] = 99;
         const auto array = ng::readPresets(QJsonDocument(QJsonArray{p,duplicate,invalid}).toJson());

@@ -1,36 +1,25 @@
-# NameGenie v0.3.0 — Bilingual desktop release
+# NameGenie v0.3.1 — Folder workflows and live preview
 
 ## English
 
-- Original jade/mint NameGenie visual identity and multi-resolution Windows icon.
-- About dialog with M. Amin Askari, website, GitHub, current/latest stable version.
-- Optional online update check and explicit SHA-256 verified installer/portable download; no silent updates.
-- Save, recall, and delete local naming templates. File selection and Explorer Send to integration; safe preview before applying.
+- Fixed folder selection: use the native Windows directory dialog and quick places for Desktop, Downloads, Documents, Pictures, Music, Videos and Home. The separate file picker has working type filters.
+- Show matching files and folders immediately, including unchanged names; live preview refreshes after rule edits and disables Apply while stale or invalid.
+- Independent file and folder rule tabs: prefixes, suffixes, find/replace, wildcard filters, Persian normalization and sequence numbering. Filter Files + folders, Files only, or Folders only.
+- Rename direct child folders without renaming their contents or the selected parent. Preserve dotted folder names, verify filesystem object identities, use the existing journal, and support mixed-batch undo/redo.
+- Improve mirrored margins, form layouts, tab controls, dropdown arrows, menu and button states in English/Persian and light/dark.
+- Extend automated tests for inventory, folder selection, collisions, mixed operations, history, interrupted recovery and child-journal protection; package checks verify the immediate preview and scope transitions.
 
-- Redesigned two-pane desktop workspace with a compact header, structured before/after preview table, responsive rule pane and explicit preview invalidation.
-- Live English and Persian (LTR/RTL) language switching, light/dark themes and locally saved preferences.
-- Localized application messages and keyboard shortcuts; localized Qt common dialog controls where covered. The underlying OS or Qt may still show some diagnostics in the system language.
-- Bilingual installer and uninstaller (English/Farsi), welcome, information, MIT license, safe-use/privacy guidance and completion pages. The installer language initializes the application unless a preference already exists.
-- Drive roots, common Windows system locations and the installation directory are protected against renaming. These checks do not replace backups or permissions.
-- Automated Windows checks cover regression tests, portable and installed startups in both languages, language handoff, live direction and theme switching, preview invalidation, SQLite and uninstall.
-
-The installer is unsigned; full manual visual validation, independent malware scanning and complete power-loss recovery validation remain outside this automated test suite. No additional legal restrictions beyond MIT are introduced. Persian installer translation: Peyman Mohammadi (MIT).
+Folder rename is nonrecursive; reparse points, hidden entries, protected special folders and directories containing a direct unfinished journal are excluded or rejected. Case-only and overlapping renames are unsupported. Folder identities are not content hashes. Manual visual verification of the native dialog and upgrade on Windows 11 remains recommended. The installer remains unsigned.
 
 ## فارسی
 
-- هویت بصری یشمی/نعنایی و آیکون چنداندازه‌ای اختصاصی.
-- صفحه درباره با اطلاعات طراح، وب‌سایت، گیت‌هاب، نسخه جاری و آخرین نسخه پایدار، بررسی اختیاری و دانلود آنلاین اعتبارسنجی‌شده.
-- ذخیره و فراخوانی قالب‌های نام‌گذاری و تغییر نام فایل‌های منتخب از طریق Explorer و پیش‌نمایش.
+- اصلاح انتخاب پوشه با پنجره بومی ویندوز و مسیرهای سریع دسکتاپ، دانلودها، اسناد و پوشه‌های رایج؛ فیلترهای کاربردی در پنجره انتخاب فایل.
+- نمایش فوری محتوای مستقیم پوشه، حتی بدون تغییر نام، و به‌روزرسانی خودکار پیش‌نمایش بعد از تنظیم قوانین.
+- فیلتر نمایش فایل‌ها، پوشه‌ها یا هر دو؛ زبانه و قواعد مستقل فایل و پوشه برای پیشوند، پسوند، جست‌وجو، فیلتر، اصلاح نویسه و شماره‌گذاری.
+- تغییر نام پوشه‌های داخلی مستقیم بدون تغییر محتوای آن‌ها یا پوشه انتخاب‌شده، حفظ نقطه در نام پوشه و پشتیبانی از Undo/Redo و گزارش بازیابی.
+- بهبود حاشیه‌های دوطرفه، فرم‌ها، دکمه‌ها، لیست‌های بازشونده و زبانه‌ها در فارسی و انگلیسی.
+- گسترش تست‌های خودکار برای نمایش محتوا، عملیات ترکیبی، تداخل نام، تاریخچه، بازیابی و محافظت گزارش ناقص.
 
-- فضای کاری دوپنجره‌ای با جدول نام‌های اصلی و پیشنهادی، نوار کنترل فشرده و ابطال پیش‌نمایش در صورت تغییر قوانین.
-- تغییر زنده فارسی و انگلیسی، راست‌چین/چپ‌چین، تم روشن و تیره و ذخیره تنظیمات محلی.
-- ترجمه پیام‌های اختصاصی برنامه و کنترل‌های رایج پنجره‌های Qt؛ برخی پیام‌های سیستم یا Qt ممکن است با زبان سیستم نمایش داده شوند.
-- نصب‌کننده و حذف‌کننده دوزبانه با اطلاعات، شرایط MIT، حریم خصوصی، راهنمای استفاده ایمن و صفحه پایان؛ انتقال زبان نصب به اجرای اولیه.
-- محافظت ریشه درایو، پوشه‌های سیستمی رایج ویندوز و مسیر نصب در موتور تغییر نام.
-- تست‌های خودکار رگرسیون، اجرا، نصب، زبان‌ها، تغییر جهت و تم، پیش‌نمایش، SQLite و حذف نصب.
-
-نصب‌کننده امضای دیجیتال ندارد. بررسی بصری دستی کامل، اسکن مستقل بدافزار و بازیابی قطعی پس از قطع برق همچنان انجام نشده‌اند. حقوق مجوز MIT بدون محدودیت جدید حفظ می‌شود.
+پردازش بازگشتی انجام نمی‌شود؛ موارد پنهان، پیوندی و پوشه‌های خاص محافظت می‌شوند. تغییر صرفاً بزرگی و کوچکی حروف و نام‌های هم‌پوشان مجاز نیست. شناسه پوشه جایگزین هش محتوای آن نیست. بررسی دستی ظاهر و نصب/به‌روزرسانی روی ویندوز ۱۱ همچنان توصیه می‌شود. نصب‌کننده بدون امضای دیجیتال است.
 
 **PERSIAN ROOTS. DIGITAL FUTURE. — ریشه‌های ایرانی، آینده دیجیتال.**
-
-Online update authenticity relies on the HTTPS GitHub release metadata and SHA-256 asset digest, not a publisher code-signing certificate. Windows Explorer manual interaction and real future release installation are not yet manually verified.
