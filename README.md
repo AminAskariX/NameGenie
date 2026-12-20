@@ -4,7 +4,7 @@
 
 # NameGenie
 
-**Smart batch file renaming · تغییر نام هوشمند گروهی فایل‌ها**
+**Smart batch file & folder renaming · تغییر نام هوشمند گروهی فایل‌ها و پوشه‌ها**
 
 [![Windows build](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml/badge.svg)](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -46,7 +46,9 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 | Numbering | Optional sequence, start number and zero padding |
 | Ordering | Ascending or descending filename order |
 | Persian normalization | Convert Arabic Yeh, Kaf and Arabic-Indic digits to Persian forms |
-| Preview | Review proposed names before confirmation |
+| Live contents & preview | Show direct children immediately; refresh proposed names as rules change |
+| File / folder scope | All items, files only, folders only; independent rule tabs and sequences |
+| Explorer folder picker | Native Windows folder selection and Quick places (Desktop, Downloads, Documents, etc.) |
 | Safety | Reject invalid names, duplicate targets and occupied unselected destinations |
 | Undo / Redo | Multi-step persistent per-folder history with keyboard shortcuts and destination checks |
 | Rollback and recovery | Two-stage rename, SHA-256 fingerprints, and a pre-operation recovery journal |
@@ -65,10 +67,10 @@ Select files or a whole folder, recall a naming template or set rules, and previ
 
 Choose English or فارسی and a light or dark appearance in the header. Preferences are saved locally. Setup includes a bilingual information page and MIT license acceptance; its language becomes the initial app language unless a saved preference exists.
 
-1. Select a folder.
-2. Configure filters and naming rules.
-3. Preview the changes.
-4. Confirm and apply.
+1. Choose a folder with the native dialog or Quick places; direct contents appear immediately.
+2. Select Files + folders, Files only, or Folders only. Use separate rule tabs to set prefixes, suffixes, replacements, wildcard filters and independent numbering.
+3. Review the live proposed names (unchanged names are also listed).
+4. Confirm and apply. The selected parent and contents inside renamed child folders are not renamed recursively.
 
 Examples (numbering disabled unless shown):
 
@@ -108,7 +110,7 @@ Use the history toolbar to save a versioned JSON snapshot of undo/redo batches. 
 
 ### Safety and limitations
 
-Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 files are rejected. Power-loss durability is not guaranteed. System, installation and drive-root folders are rejected; still review previews and never process other applications’ or important system-related files. The current engine processes regular files in one folder, excludes symbolic links, and does not recurse. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
+Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 entries are rejected. Power-loss durability is not guaranteed. System, installation and drive-root folders are rejected; still review previews and never process other applications’ or important system-related files. The engine processes direct regular files and child directories only, excluding hidden items, symlinks and junctions. Folder identity is checked by filesystem object ID on the same volume; contents inside the directory are not hashed or changed. Common user special folders, installation/system folders and folders with a pending immediate recovery manifest are protected. Undo/redo history for a renamed child's own path is not automatically migrated. Case-only and overlapping names remain unsupported. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
 
 ### Repository structure
 
@@ -132,6 +134,7 @@ Back up important files. Rollback is best effort. Undo/redo history is persisted
 - [x] Bilingual UI, light/dark themes and interactive preview
 - [x] Local templates and selected-files workflow
 - [x] About and verified online update downloads
+- [x] Direct folder renaming, independent rules, scope filters and live preview
 - [ ] Recursive processing, metadata and CLI
 
 <a id="persian"></a>
@@ -152,7 +155,9 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 | شماره‌گذاری | اختیاری، با عدد شروع و تعداد ارقام قابل تنظیم |
 | ترتیب پردازش | صعودی یا نزولی بر اساس نام فایل |
 | اصلاح نویسه‌های فارسی | تبدیل ی، ک و اعداد عربی به معادل فارسی |
-| پیش‌نمایش | بررسی نام پیشنهادی قبل از تأیید |
+| محتویات و پیش‌نمایش زنده | نمایش فوری آیتم‌های پوشه حتی بدون قانون تغییر نام |
+| تغییر نام پوشه‌ها | فیلتر فایل/پوشه/هر دو؛ قوانین و شماره‌گذاری مستقل |
+| انتخاب مسیر | پنجره بومی ویندوز و مسیرهای سریع دسکتاپ، دانلودها و اسناد |
 | ایمنی | تشخیص نام نامعتبر، مقصد تکراری و تداخل با فایل‌های انتخاب‌نشده |
 | Undo / Redo | تاریخچه دائمی چندمرحله‌ای هر پوشه با میان‌بر و بررسی مقصد |
 | بازگردانی خطا | تغییر نام دومرحله‌ای، اثر انگشت SHA-256 و گزارش بازیابی پیش از عملیات |
@@ -171,10 +176,10 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 از بالای برنامه زبان فارسی یا انگلیسی و تم روشن یا تیره را انتخاب کنید. تنظیمات محلی ذخیره می‌شوند. نصب‌کننده دوزبانه شامل اطلاعات و پذیرش مجوز MIT است و زبان انتخابی نصب را در اجرای اولیه به برنامه منتقل می‌کند؛ انتخاب قبلی کاربر حفظ می‌شود.
 
-۱. پوشه را انتخاب کنید.  
-۲. فیلترها و قوانین نام‌گذاری را تنظیم کنید.  
-۳. پیش‌نمایش را بررسی کنید.  
-۴. عملیات را تأیید و اجرا کنید.
+۱. از پنجره بومی ویندوز یا مسیرهای سریع، پوشه را انتخاب کنید؛ محتویات مستقیم بلافاصله نمایش داده می‌شوند.  
+۲. حالت فایل‌ها و پوشه‌ها، فقط فایل‌ها یا فقط پوشه‌ها را انتخاب کنید و قوانین مستقل هر زبانه را تنظیم کنید.  
+۳. نام‌های اصلی و پیشنهادی در پیش‌نمایش زنده بررسی شوند.  
+۴. عملیات را تأیید و اجرا کنید. خود پوشه انتخاب‌شده و محتویات داخل پوشه‌های تغییرنام‌یافته به‌صورت بازگشتی تغییر نمی‌کنند.
 
 ### نمونه‌های کاربردی
 
@@ -205,7 +210,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### امنیت و محدودیت‌ها
 
-از فایل‌های مهم نسخه پشتیبان تهیه کنید. تاریخچه Undo/Redo هر پوشه در SQLite به‌صورت محلی ذخیره می‌شود. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد. در عملیات ناقص، گزارش `.namegenie-recovery.json` برای بررسی و بازگردانی محافظه‌کارانه باقی می‌ماند؛ آن را پیش از بررسی حذف نکنید. تغییر فقط بزرگی و کوچکی حروف، زنجیره نام‌های هم‌پوشان و عملیات بیش از ۱۰٬۰۰۰ فایل پذیرفته نمی‌شود. بازیابی قطعی پس از قطع برق تضمین نمی‌شود. موتور از پردازش پوشه‌های سیستمی، محل نصب و ریشه درایو جلوگیری می‌کند؛ با این حال فایل‌های متعلق به سایر برنامه‌ها را تغییر نام ندهید. پردازش فعلاً محدود به فایل‌های عادی یک پوشه است و پیوندهای نمادین را شامل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست آغاز به کار و نصب خودکار پیش‌نیاز انتشار است؛ این تست‌ها جایگزین بررسی دستی کامل رابط نیستند.
+از فایل‌های مهم نسخه پشتیبان تهیه کنید. تاریخچه Undo/Redo هر پوشه در SQLite به‌صورت محلی ذخیره می‌شود. اثر انگشت SHA-256 تغییر محتوای فایل را قبل از بازگردانی بررسی می‌کند؛ جایگزینی با محتوای یکسان یا تغییر هم‌زمان تضمین‌شده تشخیص داده نمی‌شود و بررسی فایل‌های حجیم ممکن است کند باشد. در عملیات ناقص، گزارش `.namegenie-recovery.json` برای بررسی و بازگردانی محافظه‌کارانه باقی می‌ماند؛ آن را پیش از بررسی حذف نکنید. تغییر فقط بزرگی و کوچکی حروف، زنجیره نام‌های هم‌پوشان و عملیات بیش از ۱۰٬۰۰۰ مورد پذیرفته نمی‌شود. بازیابی قطعی پس از قطع برق تضمین نمی‌شود. موتور از پردازش پوشه‌های سیستمی، محل نصب و ریشه درایو جلوگیری می‌کند؛ با این حال فایل‌های متعلق به سایر برنامه‌ها را تغییر نام ندهید. پردازش محدود به فایل‌های عادی و پوشه‌های داخلی مستقیم است؛ موارد پنهان، پیوندهای نمادین و Junction مستثنا هستند. شناسه شیء سیستم فایل برای اعتبارسنجی پوشه استفاده می‌شود و محتوای آن تغییر یا هش نمی‌شود. پوشه‌های ویژه کاربر و پوشه دارای گزارش بازیابی مستقیم محافظت می‌شوند. تاریخچه مستقل مسیر داخلی پوشه پس از تغییر نام آن خودکار منتقل نمی‌شود. نصب‌کننده امضای دیجیتال ندارد و تست آغاز به کار و نصب خودکار پیش‌نیاز انتشار است؛ این تست‌ها جایگزین بررسی دستی کامل رابط نیستند.
 
 ### نقشه راه
 
@@ -219,7 +224,8 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 - [x] رابط دوزبانه، تم روشن و تیره و پیش‌نمایش تعاملی
 - [x] قالب‌های محلی و تغییر نام فایل‌های انتخابی
 - [x] درباره و دانلود آنلاین اعتبارسنجی‌شده
-- [ ] زیرپوشه‌ها، متادیتا و خط فرمان
+- [x] تغییر نام پوشه‌های داخلی مستقیم، قواعد مستقل و پیش‌نمایش زنده
+- [ ] پردازش بازگشتی، متادیتا و خط فرمان
 
 </div>
 
