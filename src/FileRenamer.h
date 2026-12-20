@@ -5,14 +5,17 @@
 #include <QByteArray>
 #include <QStringList>
 #include <QVector>
+#include <QPair>
 class FileRenamer {
 public:
     explicit FileRenamer(const QString &folderPath);
     void setHistoryCommit(std::function<bool(const QByteArray &, QString *)> callback) { historyCommit = callback; }
+    void setSelectedFiles(const QStringList &names) { selectedFiles = names; }
     void setPrefix(const QString &value);
     void setSuffix(const QString &value);
     void setNumbering(bool ascending);
     void setAdvanced(const QString &search, const QString &replacement, bool regex, const QString &filter, int start, int padding, bool normalize, bool numbered);
+    QVector<QPair<QString, QString>> previewPairs(QString *error = nullptr) const;
     QStringList previewChanges(QString *error = nullptr) const;
     bool applyChanges(QString *error = nullptr);
     bool undo(QString *error = nullptr);
@@ -33,6 +36,7 @@ private:
     bool execute(QVector<Change> changes, QString *error) const;
     QVector<Change> plan(QString *error) const;
     QString folderPath, prefix, suffix;
+    QStringList selectedFiles;
     bool ascending = true, regex = false, normalize = false, numbered = true;
     QString search, replacement, filter;
     int start = 1, padding = 1;

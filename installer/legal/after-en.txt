@@ -1,0 +1,7 @@
+﻿Installation completed.
+
+Open NameGenie from the Start menu, select a test folder and review a preview before changing files. A language and appearance selector is available inside the app. Settings are remembered locally.
+
+For help or updates: https://github.com/AminAskariX/NameGenie
+
+Thank you for installing NameGenie.
