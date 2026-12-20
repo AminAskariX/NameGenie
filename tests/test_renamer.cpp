@@ -8,6 +8,8 @@
 #include <QDir>
 #include "../src/FileRenamer.h"
 #include "../src/Localization.h"
+#include "../src/Presets.h"
+#include "../src/UpdateClient.h"
 
 class RenamerTest : public QObject {
     Q_OBJECT
@@ -298,6 +300,66 @@ private slots:
         QVERIFY(error.contains("protected"));
         QVERIFY(!r.applyChanges(&error));
         QVERIFY(!r.recoverStagedFiles(&error));
+    }
+    void selectedFilesOnly() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("one.txt")));
+        QVERIFY(create(dir.filePath("two.txt")));
+        FileRenamer r(tmp.path());
+        r.setSelectedFiles({"two.txt"});
+        r.setAdvanced("", "", false, "*.txt", 1, 1, false, false);
+        r.setPrefix("new_");
+        QString error;
+        QCOMPARE(r.previewPairs(&error).size(), 1);
+        QVERIFY2(r.applyChanges(&error), qPrintable(error));
+        QVERIFY(dir.exists("one.txt"));
+        QVERIFY(!dir.exists("new_one.txt"));
+        QVERIFY(dir.exists("new_two.txt"));
+    }
+    void selectedFileCannotReplaceUnselected() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("one.txt")));
+        QVERIFY(create(dir.filePath("two.txt")));
+        FileRenamer r(tmp.path());
+        r.setSelectedFiles({"one.txt"});
+        r.setAdvanced("one", "two", false, "*.txt", 1, 1, false, false);
+        QString error;
+        QVERIFY(r.previewPairs(&error).isEmpty());
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(dir.exists("one.txt") && dir.exists("two.txt"));
+    }
+    void validateNamingTemplates() {
+        QJsonObject p{{"name","Photos"},{"prefix","IMG_"},{"suffix",""},{"search",""},{"replacement",""},
+            {"filter","*.jpg"},{"regex",false},{"normalize",false},{"numbered",true},{"ascending",true},{"start",1},{"digits",3}};
+        QVERIFY(ng::validPreset(p));
+        auto duplicate = p; duplicate["name"] = "photos";
+        auto invalid = p; invalid["digits"] = 99;
+        const auto array = ng::readPresets(QJsonDocument(QJsonArray{p,duplicate,invalid}).toJson());
+        QCOMPARE(array.size(),1);
+        QCOMPARE(array.first().toObject().value("prefix").toString(),QString("IMG_"));
+    }
+    void verifyUpdateMetadata() {
+        QJsonObject asset{{"name","NameGenie-Setup-x64.exe"},{"state","uploaded"},
+            {"browser_download_url","https://github.com/AminAskariX/NameGenie/releases/download/v0.4.0/NameGenie-Setup-x64.exe"},
+            {"digest","sha256:" + QString(64,'a')},{"size",12345}};
+        QJsonObject release{{"tag_name","v0.4.0"},{"draft",false},{"prerelease",false},{"assets",QJsonArray{asset}}};
+        ng::ReleaseAsset result;
+        QVERIFY(ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
+        QCOMPARE(result.version,QString("0.4.0"));
+        QVERIFY(ng::newerVersion(result.version,"0.3.0"));
+        QVERIFY(!ng::newerVersion("0.3.0","0.3.0"));
+        asset["browser_download_url"] = "https://example.com/NameGenie-Setup-x64.exe";
+        release["assets"] = QJsonArray{asset};
+        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
+        QVERIFY(!result.valid());
+        asset["browser_download_url"] = "https://github.com/AminAskariX/NameGenie/releases/download/v0.4.0/NameGenie-Setup-x64.exe";
+        asset["digest"] = "sha256:abc";
+        release["assets"] = QJsonArray{asset};
+        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
     }
 };
 QTEST_GUILESS_MAIN(RenamerTest)

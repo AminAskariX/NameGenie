@@ -21,6 +21,7 @@ OutputBaseFilename=NameGenie-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\resources\namegenie.ico
 DisableWelcomePage=no
 ShowLanguageDialog=yes
 UninstallDisplayIcon={app}\NameGenie.exe
@@ -41,9 +42,17 @@ Filename: "{app}\installer-language.ini"; Section: "General"; Key: "language"; S
 Filename: "{app}\installer-language.ini"; Section: "General"; Key: "language"; String: "fa"; Languages: farsi; Flags: uninsdeletesection
 
 [Icons]
+Name: "{usersendto}\NameGenie"; Filename: "{app}\NameGenie.exe"; WorkingDir: "{app}"; Comment: "{cm:SendToHint}"; Tasks: sendtoicon
 Name: "{group}\NameGenie"; Filename: "{app}\NameGenie.exe"
 Name: "{userdesktop}\NameGenie"; Filename: "{app}\NameGenie.exe"; Tasks: desktopicon
 [Tasks]
+Name: sendtoicon; Description: "{cm:AddSendTo}"
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Run]
 Filename: "{app}\NameGenie.exe"; Description: "{cm:LaunchProgram,NameGenie}"; Flags: nowait postinstall skipifsilent
+
+[CustomMessages]
+english.AddSendTo=Add NameGenie to Explorer's Send to menu
+farsi.AddSendTo=افزودن NameGenie به منوی ارسال به در کلیک راست فایل‌ها
+english.SendToHint=Rename selected files with preview
+farsi.SendToHint=تغییر نام فایل‌های انتخاب‌شده با پیش‌نمایش

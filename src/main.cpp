@@ -37,6 +37,24 @@
 #include <QSignalBlocker>
 #include <QAbstractItemView>
 #include <memory>
+#include <QIcon>
+#include <QPixmap>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QInputDialog>
+#include <QDesktopServices>
+#include <QProcess>
+#include <QProgressBar>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QCryptographicHash>
+#include <QSslSocket>
+#include <QItemSelectionModel>
+#include "Presets.h"
+#include "UpdateClient.h"
 #include "FileRenamer.h"
 #include "HistoryStore.h"
 #include "Localization.h"
@@ -93,12 +111,16 @@ static void setAppearance(QApplication &app, bool dark) {
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("NameGenie");
+    app.setWindowIcon(QIcon(":/brand/namegenie.png"));
     app.setStyle(QStyleFactory::create("Fusion"));
 #ifdef Q_OS_WIN
     app.setFont(QFont(QStringLiteral("Segoe UI"), 10));
 #endif
     const auto args = app.arguments();
     const bool smokeTest = args.contains(QStringLiteral("--smoke-test"));
+    QStringList requestedFiles;
+    for (int i = 1; i < args.size(); ++i)
+        if (!args.at(i).startsWith("--")) requestedFiles.append(args.at(i));
     QTemporaryDir smokeDir;
     if (smokeTest && !smokeDir.isValid()) return 2;
     const QString dataDir = smokeTest ? smokeDir.path() : QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -129,11 +151,28 @@ int main(int argc, char *argv[]) {
     setAppearance(app, dark);
 
     QMainWindow window;
+    const QString serverName = "NameGenie-" + QString::fromLatin1(
+        QCryptographicHash::hash(dataDir.toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
     QLockFile lock(QDir(dataDir).filePath("history.lock"));
     if (!lock.tryLock(0)) {
         if (smokeTest) return 3;
-        QMessageBox::warning(&window, "NameGenie", text("Another instance is active or the data folder is unavailable.",
-            "نمونه دیگری از برنامه فعال است یا مسیر داده در دسترس نیست."));
+        if (!requestedFiles.isEmpty()) {
+            QJsonArray list;
+            for (const auto &path : requestedFiles) list.append(path);
+            const auto payload = QJsonDocument(list).toJson(QJsonDocument::Compact) + '\n';
+            if (payload.size() <= 1024 * 1024) {
+                QLocalSocket socket;
+                socket.connectToServer(serverName);
+                if (socket.waitForConnected(1000)) {
+                    socket.write(payload);
+                    socket.flush();
+                    if ((socket.bytesToWrite() == 0 || socket.waitForBytesWritten(1000)) &&
+                        (socket.bytesAvailable() || socket.waitForReadyRead(2500)) && socket.readAll().trimmed() == "OK") return 0;
+                }
+            }
+        }
+        QMessageBox::warning(&window, "NameGenie", text("Another instance is active or busy. Close its dialog and try again.",
+            "نمونه دیگری از برنامه فعال یا مشغول است. پنجره محاوره‌ای آن را ببندید و دوباره تلاش کنید."));
         return 1;
     }
     HistoryStore store(QDir(dataDir).filePath("history.sqlite"));
@@ -169,6 +208,10 @@ int main(int argc, char *argv[]) {
     brandGroup->setSpacing(2);
     brandGroup->addWidget(brand);
     brandGroup->addWidget(description);
+    auto *logo = label();
+    logo->setPixmap(QPixmap(":/brand/namegenie.png").scaled(42, 42, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logo->setFixedSize(44, 44);
+    header->addWidget(logo);
     header->addLayout(brandGroup, 1);
     auto *language = new QComboBox;
     language->addItem("English", "en");
@@ -180,8 +223,11 @@ int main(int argc, char *argv[]) {
     theme->addItem("Dark", "dark");
     theme->setCurrentIndex(dark ? 1 : 0);
     auto *about = button();
+    auto *updateIndicator = button();
+    updateIndicator->hide();
     header->addWidget(language);
     header->addWidget(theme);
+    header->addWidget(updateIndicator);
     header->addWidget(about);
     layout->addLayout(header);
 
@@ -191,10 +237,18 @@ int main(int argc, char *argv[]) {
     folderPath->setReadOnly(true);
     folderPath->setLayoutDirection(Qt::LeftToRight);
     auto *browse = button();
+    auto *chooseFiles = button();
     folderRow->addWidget(folderLabel);
     folderRow->addWidget(folderPath, 1);
     folderRow->addWidget(browse);
+    folderRow->addWidget(chooseFiles);
     layout->addLayout(folderRow);
+    auto *scopeRow = new QHBoxLayout;
+    auto *scopeLabel = label("muted");
+    auto *allFiles = button();
+    scopeRow->addWidget(scopeLabel, 1);
+    scopeRow->addWidget(allFiles);
+    layout->addLayout(scopeRow);
 
     auto *split = new QSplitter(Qt::Horizontal);
     split->setChildrenCollapsible(false);
@@ -214,7 +268,20 @@ int main(int argc, char *argv[]) {
     auto *ruleContents = new QWidget;
     auto *ruleLayout = new QVBoxLayout(ruleContents);
     ruleLayout->setContentsMargins(0, 0, 8, 0);
-    ruleLayout->setSpacing(12);
+    ruleLayout->setSpacing(10);
+    auto *presetHeading = label("section");
+    ruleLayout->addWidget(presetHeading);
+    auto *presetCombo = new QComboBox;
+    ruleLayout->addWidget(presetCombo);
+    auto *presetSave = button(), *presetLoad = button(), *presetDelete = button();
+    auto *presetButtons = new QHBoxLayout;
+    presetButtons->addWidget(presetLoad);
+    presetButtons->addWidget(presetSave);
+    presetButtons->addWidget(presetDelete);
+    ruleLayout->addLayout(presetButtons);
+    auto *presetHint = label("muted");
+    presetHint->setWordWrap(true);
+    ruleLayout->addWidget(presetHint);
     auto *namingHeading = label("section");
     ruleLayout->addWidget(namingHeading);
     auto *form = new QFormLayout;
@@ -244,7 +311,7 @@ int main(int argc, char *argv[]) {
     auto *sequenceHeading = label("section");
     ruleLayout->addWidget(sequenceHeading);
     auto *numbered = new QCheckBox;
-    numbered->setChecked(true);
+    numbered->setChecked(false);
     ruleLayout->addWidget(numbered);
     auto *seqForm = new QFormLayout;
     seqForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
@@ -252,6 +319,7 @@ int main(int argc, char *argv[]) {
     auto *start = new QSpinBox, *padding = new QSpinBox;
     start->setRange(0, 1000000000); start->setValue(1);
     padding->setRange(1, 12); padding->setValue(3);
+    start->setEnabled(false); padding->setEnabled(false);
     auto *startLabel = label(), *paddingLabel = label(), *orderLabel = label();
     auto *order = new QComboBox;
     order->addItem("Ascending", true);
@@ -326,13 +394,35 @@ int main(int argc, char *argv[]) {
     layout->addWidget(status);
 
     QString activeFolder;
+    QStringList selectedNames;
+    QJsonArray presets = ng::readPresets(prefs.value("presets").toByteArray());
     std::unique_ptr<FileRenamer> renamer;
     QVector<QPair<QString, QString>> preview;
     bool stale = false;
     bool completed = false;
+    auto refreshPresets = [&]() {
+        const QString wanted = presetCombo->currentData().toString().isEmpty() ?
+            prefs.value("lastPreset").toString() : presetCombo->currentData().toString();
+        QSignalBlocker block(presetCombo);
+        presetCombo->clear();
+        presetCombo->addItem(text("Choose a saved template", "انتخاب قالب ذخیره‌شده"), QString());
+        for (const auto &entry : presets) {
+            const QString name = entry.toObject().value("name").toString();
+            presetCombo->addItem(name, name);
+        }
+        const int index = presetCombo->findData(wanted);
+        presetCombo->setCurrentIndex(index > 0 ? index : 0);
+        presetLoad->setEnabled(presetCombo->currentIndex() > 0);
+        presetDelete->setEnabled(presetCombo->currentIndex() > 0);
+        presetHint->setText(text("%1 saved templates", "%1 قالب ذخیره‌شده").arg(presets.size()));
+    };
 
     auto refreshState = [&]() {
         const bool hasFolder = bool(renamer);
+        scopeLabel->setText(!hasFolder ? text("Select a folder or individual files.", "پوشه یا فایل‌های دلخواه را انتخاب کنید.") :
+            selectedNames.isEmpty() ? text("Scope: all matching files in this folder", "دامنه: همه فایل‌های مطابق در این پوشه") :
+            text("Scope: %1 selected files only", "دامنه: فقط %1 فایل انتخاب‌شده").arg(selectedNames.size()));
+        allFiles->setEnabled(hasFolder && !selectedNames.isEmpty());
         previewButton->setEnabled(hasFolder);
         apply->setEnabled(hasFolder && !preview.isEmpty() && !stale);
         undo->setEnabled(hasFolder && renamer->canUndo());
@@ -362,7 +452,15 @@ int main(int argc, char *argv[]) {
         theme->setAccessibleName(text("Appearance", "ظاهر"));
         theme->setItemText(0, text("Light", "روشن"));
         theme->setItemText(1, text("Dark", "تیره"));
-        about->setText(text("About", "درباره"));
+        about->setText(text("About & updates", "درباره و به‌روزرسانی"));
+        updateIndicator->setText(text("Update available", "نسخه جدید موجود است"));
+        chooseFiles->setText(text("Select files…", "انتخاب فایل‌ها…"));
+        allFiles->setText(text("Use whole folder", "همه فایل‌های پوشه"));
+        presetHeading->setText(text("Naming templates", "قالب‌های نام‌گذاری"));
+        presetSave->setText(text("Save", "ذخیره"));
+        presetLoad->setText(text("Recall", "فراخوانی"));
+        presetDelete->setText(text("Delete", "حذف"));
+        refreshPresets();
         folderLabel->setText(text("Folder", "پوشه"));
         folderPath->setPlaceholderText(text("No folder selected", "پوشه‌ای انتخاب نشده"));
         browse->setText(text("Browse…", "انتخاب…"));
@@ -418,13 +516,136 @@ int main(int argc, char *argv[]) {
         if (!smokeTest) prefs.setValue("theme", useDark ? "dark" : "light");
         setAppearance(app, useDark);
     });
-    QObject::connect(about, &QPushButton::clicked, &window, [&]() {
-        QMessageBox::information(&window, "NameGenie", text(
-            "NameGenie v%1\nM. Amin Askari | AminAskariX.ir\nMIT License • local/offline batch renaming.\nBack up important files; review previews and recovery journals. The installer is unsigned.",
-            "NameGenie نسخه %1\nطراحی و برنامه‌نویسی: م. امین عسکری | AminAskariX.ir\nمجوز MIT • تغییر نام گروهی محلی و آفلاین.\nاز فایل‌های مهم پشتیبان تهیه کنید؛ پیش‌نمایش و گزارش بازیابی را بررسی کنید. نصب‌کننده امضای دیجیتال ندارد.").arg(version));
+
+    const bool installedApp = QFileInfo::exists(QDir(app.applicationDirPath()).filePath("installer-language.ini"));
+    const QString assetName = installedApp ? "NameGenie-Setup-x64.exe" : "NameGenie-windows-x64.zip";
+    ng::UpdateClient updater(&window);
+    ng::ReleaseAsset latest;
+    enum class UpdateState { Unchecked, Checking, Failed, Current, Available, Downloading, Verified };
+    UpdateState updateState = UpdateState::Unchecked;
+    QString updateError;
+    QDialog aboutDialog(&window);
+    aboutDialog.setMinimumWidth(440);
+    auto *aboutLayout = new QVBoxLayout(&aboutDialog);
+    auto *aboutLogo = label();
+    aboutLogo->setPixmap(QPixmap(":/brand/namegenie.png").scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    aboutLogo->setAlignment(Qt::AlignCenter);
+    aboutLayout->addWidget(aboutLogo);
+    auto *aboutTitle = label("heading");
+    aboutTitle->setAlignment(Qt::AlignCenter);
+    aboutLayout->addWidget(aboutTitle);
+    auto *author = label();
+    author->setWordWrap(true);
+    aboutLayout->addWidget(author);
+    auto *links = label();
+    links->setTextFormat(Qt::RichText);
+    links->setOpenExternalLinks(true);
+    links->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    links->setWordWrap(true);
+    aboutLayout->addWidget(links);
+    auto *currentVersion = label(), *latestVersion = label(), *updateStatus = label("muted");
+    updateStatus->setWordWrap(true);
+    aboutLayout->addWidget(currentVersion);
+    aboutLayout->addWidget(latestVersion);
+    aboutLayout->addWidget(updateStatus);
+    auto *updateProgress = new QProgressBar;
+    updateProgress->setRange(0, 100);
+    updateProgress->hide();
+    aboutLayout->addWidget(updateProgress);
+    auto *autoUpdate = new QCheckBox;
+    autoUpdate->setChecked(prefs.value("autoCheckUpdates", true).toBool());
+    aboutLayout->addWidget(autoUpdate);
+    auto *updateButtons = new QHBoxLayout;
+    auto *checkUpdate = button(), *downloadUpdate = button("primary"), *closeAbout = button();
+    updateButtons->addWidget(checkUpdate);
+    updateButtons->addWidget(downloadUpdate);
+    updateButtons->addWidget(closeAbout);
+    aboutLayout->addLayout(updateButtons);
+    auto refreshAbout = [&]() {
+        aboutDialog.setWindowTitle(text("About NameGenie", "درباره NameGenie"));
+        aboutTitle->setText("NameGenie");
+        author->setText(text("Designed and developed by M. Amin Askari\nMIT License · Persian roots. Digital future.",
+            "طراحی و برنامه‌نویسی: م. امین عسکری\nمجوز MIT · ریشه‌های ایرانی، آینده دیجیتال."));
+        links->setText(QStringLiteral("<a href=\"https://AminAskariX.ir\">%1</a> · <a href=\"https://github.com/AminAskariX\">GitHub</a> · <a href=\"https://github.com/AminAskariX/NameGenie/releases/latest\">%2</a>")
+            .arg(text("Website", "وب‌سایت طراح"), text("Releases", "نسخه‌ها")));
+        currentVersion->setText(text("Installed version: %1", "نسخه جاری: %1").arg(version));
+        latestVersion->setText(text("Latest stable version: %1", "آخرین نسخه پایدار: %1").arg(latest.version.isEmpty() ? text("Not checked", "بررسی نشده") : latest.version));
+        autoUpdate->setText(text("Check for updates at startup (GitHub; no file data sent)",
+            "بررسی به‌روزرسانی هنگام اجرا (گیت‌هاب؛ بدون ارسال اطلاعات فایل‌ها)"));
+        checkUpdate->setText(text("Check now", "بررسی اکنون"));
+        downloadUpdate->setText(installedApp ? text("Download update", "دانلود به‌روزرسانی") : text("Download portable ZIP", "دانلود نسخه پرتابل"));
+        closeAbout->setText(text("Close", "بستن"));
+        checkUpdate->setEnabled(!updater.busy());
+        downloadUpdate->setEnabled(!updater.busy() && latest.valid() && ng::newerVersion(latest.version, version));
+        updateIndicator->setVisible(latest.valid() && ng::newerVersion(latest.version, version));
+        switch (updateState) {
+        case UpdateState::Unchecked: updateStatus->setText(text("Updates are optional and verified before use.", "به‌روزرسانی اختیاری و پیش از استفاده اعتبارسنجی می‌شود.")); break;
+        case UpdateState::Checking: updateStatus->setText(text("Checking GitHub…", "در حال بررسی گیت‌هاب…")); break;
+        case UpdateState::Failed: updateStatus->setText(updateError); break;
+        case UpdateState::Current: updateStatus->setText(text("You are up to date.", "نسخه شما به‌روز است.")); break;
+        case UpdateState::Available: updateStatus->setText(text("A newer stable version is available.", "نسخه پایدار جدید در دسترس است.")); break;
+        case UpdateState::Downloading: updateStatus->setText(text("Downloading and verifying SHA-256…", "در حال دانلود و اعتبارسنجی SHA-256…")); break;
+        case UpdateState::Verified: updateStatus->setText(text("Download verified and saved.", "دانلود اعتبارسنجی و ذخیره شد.")); break;
+        }
+    };
+    auto runCheck = [&]() {
+        if (updater.busy()) return;
+        updateState = UpdateState::Checking;
+        updater.check(assetName, [&](ng::ReleaseAsset result, QString error) {
+            updateError = error;
+            latest = result;
+            updateState = !error.isEmpty() ? UpdateState::Failed : ng::newerVersion(latest.version,version) ? UpdateState::Available : UpdateState::Current;
+            refreshAbout();
+        });
+        refreshAbout();
+    };
+    auto showAbout = [&]() { refreshAbout(); aboutDialog.open(); };
+    QObject::connect(about, &QPushButton::clicked, &window, showAbout);
+    QObject::connect(updateIndicator, &QPushButton::clicked, &window, showAbout);
+    QObject::connect(closeAbout, &QPushButton::clicked, &aboutDialog, &QDialog::close);
+    QObject::connect(checkUpdate, &QPushButton::clicked, &window, runCheck);
+    QObject::connect(autoUpdate, &QCheckBox::toggled, &window, [&](bool on) { prefs.setValue("autoCheckUpdates", on); });
+    QObject::connect(language, &QComboBox::currentIndexChanged, &window, [&](int) { refreshAbout(); });
+    QObject::connect(downloadUpdate, &QPushButton::clicked, &window, [&]() {
+        if (updater.busy() || !latest.valid() || !ng::newerVersion(latest.version,version)) return;
+        updateState = UpdateState::Downloading;
+        updateProgress->setValue(0);
+        updateProgress->show();
+        const auto asset = latest;
+        updater.download(asset, [&](qint64 n, qint64 total) {
+            if (total > 0) updateProgress->setValue(int(qMin<qint64>(100, n * 100 / total)));
+        }, [&,asset](QString path, QString error) {
+            updateProgress->hide();
+            updateError = error;
+            updateState = error.isEmpty() ? UpdateState::Verified : UpdateState::Failed;
+            refreshAbout();
+            if (!error.isEmpty()) return;
+            if (installedApp) {
+                const auto message = text("SHA-256 verified. The installer is unsigned. Close NameGenie and start the downloaded installer now?",
+                    "SHA-256 تأیید شد. نصب‌کننده امضای دیجیتال ندارد. برنامه بسته و نصب‌کننده دانلودشده اجرا شود؟");
+                if (QMessageBox::question(&aboutDialog, "NameGenie", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                    // Verify again after the confirmation; do not run a changed file.
+                    QFile candidate(path);
+                    QCryptographicHash hash(QCryptographicHash::Sha256);
+                    const bool verified = candidate.open(QIODevice::ReadOnly) && hash.addData(&candidate) && hash.result() == asset.digest;
+                    candidate.close();
+                    if (verified && QProcess::startDetached(path, QStringList(), QFileInfo(path).absolutePath())) app.quit();
+                    else QMessageBox::warning(&aboutDialog,"NameGenie",text("Could not start the verified installer.","اجرای نصب‌کننده اعتبارسنجی‌شده ممکن نشد."));
+                }
+            } else {
+                QMessageBox::information(&aboutDialog, "NameGenie", text("The portable ZIP is verified. Extract it to a new folder after closing the application.",
+                    "بسته پرتابل اعتبارسنجی شد. پس از بستن برنامه آن را در پوشه جدید استخراج کنید."));
+                QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+            }
+        });
+        refreshAbout();
     });
+    refreshAbout();
+    if (!smokeTest && autoUpdate->isChecked()) QTimer::singleShot(1800, &window, runCheck);
+
 
     auto configure = [&]() {
+        renamer->setSelectedFiles(selectedNames);
         renamer->setPrefix(prefix->text());
         renamer->setSuffix(suffix->text());
         renamer->setNumbering(order->currentData().toBool());
@@ -443,14 +664,74 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(reset, &QPushButton::clicked, &window, [&]() {
         for (auto *edit : {prefix,suffix,search,replacement,filter}) edit->clear();
-        regex->setChecked(false); normalize->setChecked(false); numbered->setChecked(true);
+        regex->setChecked(false); normalize->setChecked(false); numbered->setChecked(false);
         start->setValue(1); padding->setValue(3); order->setCurrentIndex(0);
         invalidate();
+    });
+
+    auto presetIndex = [&](const QString &name) {
+        for (int i=0; i<presets.size(); ++i)
+            if (presets.at(i).toObject().value("name").toString().compare(name, Qt::CaseInsensitive) == 0) return i;
+        return -1;
+    };
+    auto persistPresets = [&]() {
+        prefs.setValue("presets", QJsonDocument(presets).toJson(QJsonDocument::Compact));
+        prefs.sync();
+        if (prefs.status() != QSettings::NoError)
+            QMessageBox::warning(&window,"NameGenie",text("Could not save templates.","ذخیره قالب‌ها ممکن نشد."));
+    };
+    QObject::connect(presetCombo, &QComboBox::currentIndexChanged, &window, [&](int index) {
+        presetLoad->setEnabled(index > 0);
+        presetDelete->setEnabled(index > 0);
+    });
+    QObject::connect(presetSave, &QPushButton::clicked, &window, [&]() {
+        bool ok = false;
+        const QString name = QInputDialog::getText(&window,text("Save naming template","ذخیره قالب نام‌گذاری"),
+            text("Template name","نام قالب"), QLineEdit::Normal, presetCombo->currentData().toString(), &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        QJsonObject preset{{"name",name},{"prefix",prefix->text()},{"suffix",suffix->text()},{"search",search->text()},
+            {"replacement",replacement->text()},{"filter",filter->text()},{"regex",regex->isChecked()},
+            {"normalize",normalize->isChecked()},{"numbered",numbered->isChecked()},{"ascending",order->currentData().toBool()},
+            {"start",start->value()},{"digits",padding->value()}};
+        const int idx = presetIndex(name);
+        if (!ng::validPreset(preset) || (idx < 0 && presets.size() >= 50)) {
+            QMessageBox::warning(&window,"NameGenie",text("Invalid template or storage limit reached (50).","قالب نامعتبر است یا ظرفیت ۵۰ قالب تکمیل شده است."));
+            return;
+        }
+        if (idx >= 0) {
+            if (QMessageBox::question(&window,"NameGenie",text("Replace the existing template?","قالب موجود جایگزین شود؟"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+            presets.replace(idx,preset);
+        } else presets.append(preset);
+        prefs.setValue("lastPreset",name);
+        persistPresets();
+        refreshPresets();
+        presetCombo->setCurrentIndex(presetCombo->findData(name));
+    });
+    QObject::connect(presetLoad, &QPushButton::clicked, &window, [&]() {
+        const int idx = presetIndex(presetCombo->currentData().toString());
+        if (idx < 0) return;
+        const auto p = presets.at(idx).toObject();
+        prefix->setText(p.value("prefix").toString()); suffix->setText(p.value("suffix").toString());
+        search->setText(p.value("search").toString()); replacement->setText(p.value("replacement").toString()); filter->setText(p.value("filter").toString());
+        regex->setChecked(p.value("regex").toBool()); normalize->setChecked(p.value("normalize").toBool());
+        numbered->setChecked(p.value("numbered").toBool()); order->setCurrentIndex(p.value("ascending").toBool() ? 0 : 1);
+        start->setValue(p.value("start").toInt()); padding->setValue(p.value("digits").toInt());
+        prefs.setValue("lastPreset",p.value("name").toString());
+        invalidate();
+    });
+    QObject::connect(presetDelete, &QPushButton::clicked, &window, [&]() {
+        const int idx = presetIndex(presetCombo->currentData().toString());
+        if (idx < 0 || QMessageBox::question(&window,"NameGenie",text("Delete this saved template?","این قالب ذخیره‌شده حذف شود؟"),
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+        presets.removeAt(idx);
+        prefs.remove("lastPreset");
+        persistPresets(); refreshPresets();
     });
 
     auto selectFolder = [&](const QString &path) {
         if (path.isEmpty()) return;
         activeFolder = QDir(path).absolutePath();
+        selectedNames.clear();
         renamer.reset(new FileRenamer(activeFolder));
         if (storageReady) renamer->setHistoryCommit([&](const QByteArray &snapshot, QString *error) {
             return store.save(activeFolder, snapshot, error);
@@ -475,6 +756,69 @@ int main(int argc, char *argv[]) {
         selectFolder(QFileDialog::getExistingDirectory(&window, text("Choose folder", "انتخاب پوشه"), activeFolder,
             QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog));
     });
+    auto selectFilePaths = [&](const QStringList &paths) {
+        if (paths.isEmpty()) return;
+        QString parent;
+        QStringList names;
+        bool valid = paths.size() <= 10000;
+        for (const auto &path : paths) {
+            const QFileInfo f(path);
+            const QString dir = f.dir().canonicalPath();
+            if (!f.isFile() || f.isSymLink() || dir.isEmpty() || (parent.size() && parent != dir)) {
+                valid = false; break;
+            }
+            parent = dir;
+            if (!names.contains(f.fileName())) names.append(f.fileName());
+        }
+        if (!valid || names.isEmpty()) {
+            QMessageBox::warning(&window,"NameGenie",text("Choose regular files from one folder (maximum 10,000). No files were changed.",
+                "فایل‌های عادی یک پوشه را انتخاب کنید (حداکثر ۱۰٬۰۰۰). هیچ فایلی تغییر نکرد."));
+            return;
+        }
+        selectFolder(parent);
+        selectedNames = names;
+        renamer->setSelectedFiles(selectedNames);
+        invalidate();
+    };
+    QObject::connect(chooseFiles, &QPushButton::clicked, &window, [&]() {
+        selectFilePaths(QFileDialog::getOpenFileNames(&window,text("Select files to rename","انتخاب فایل‌های تغییر نام"),activeFolder,
+            text("All files (*)","همه فایل‌ها (*)"),nullptr,QFileDialog::DontUseNativeDialog));
+    });
+    QObject::connect(allFiles,&QPushButton::clicked,&window,[&]() {
+        selectedNames.clear(); invalidate();
+    });
+    QLocalServer ipc(&window);
+    if (!smokeTest) {
+        ipc.setSocketOptions(QLocalServer::UserAccessOption);
+        QLocalServer::removeServer(serverName);
+        if (ipc.listen(serverName)) {
+            QObject::connect(&ipc,&QLocalServer::newConnection,&window,[&]() {
+                while (auto *socket = ipc.nextPendingConnection()) {
+                    auto read = [&,socket]() {
+                        QByteArray data = socket->property("requestBuffer").toByteArray() + socket->readAll();
+                        if (data.size() > 1024*1024) { socket->disconnectFromServer(); return; }
+                        if (!data.endsWith('\n')) { socket->setProperty("requestBuffer",data); return; }
+                        const auto doc = QJsonDocument::fromJson(data);
+                        QStringList files;
+                        if (doc.isArray()) for (const auto &item : doc.array()) {
+                            if (!item.isString()) { files.clear(); break; }
+                            files.append(item.toString());
+                        }
+                        if (files.isEmpty() || files.size()>10000 || QApplication::activeModalWidget()) {
+                            socket->write("BUSY\n"); socket->flush(); socket->disconnectFromServer(); return;
+                        }
+                        socket->write("OK\n"); socket->flush(); socket->disconnectFromServer();
+                        window.showNormal(); window.raise(); window.activateWindow();
+                        selectFilePaths(files);
+                    };
+                    QObject::connect(socket,&QLocalSocket::readyRead,&window,read);
+                    QObject::connect(socket,&QLocalSocket::disconnected,socket,&QObject::deleteLater);
+                    QTimer::singleShot(5000,socket,[socket]() { socket->disconnectFromServer(); });
+                    if (socket->bytesAvailable()) read();
+                }
+            });
+        }
+    }
     auto showPreview = [&]() {
         if (!renamer) return;
         configure();
@@ -498,6 +842,19 @@ int main(int argc, char *argv[]) {
         if (!error.isEmpty()) QMessageBox::warning(&window, "NameGenie", error);
     };
     QObject::connect(previewButton, &QPushButton::clicked, &window, showPreview);
+    table->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(table, &QTableWidget::customContextMenuRequested, &window, [&](const QPoint &point) {
+        if (preview.isEmpty() || !renamer) return;
+        QStringList names;
+        for (const auto &idx : table->selectionModel()->selectedRows(0))
+            if (idx.row() >= 0 && idx.row() < preview.size()) names.append(preview.at(idx.row()).first);
+        if (names.isEmpty()) return;
+        QMenu menu(&window);
+        auto *only = menu.addAction(text("Preview selected files only","پیش‌نمایش فقط فایل‌های انتخاب‌شده"));
+        if (menu.exec(table->viewport()->mapToGlobal(point)) == only) {
+            selectedNames = names; invalidate(); showPreview();
+        }
+    });
     auto confirm = [&](const QString &message) {
         return QMessageBox::question(&window, "NameGenie", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
     };
@@ -590,7 +947,9 @@ int main(int argc, char *argv[]) {
     window.setMinimumSize(820, 560);
     window.resize(1080, 710);
     window.show();
+    if (!smokeTest && !requestedFiles.isEmpty()) selectFilePaths(requestedFiles);
     if (smokeTest) {
+        if (!QSslSocket::supportsSsl() || app.windowIcon().isNull()) return 11;
         QString error;
         QByteArray loaded;
         const QByteArray sample = QByteArrayLiteral("smoke-test");
@@ -600,7 +959,10 @@ int main(int argc, char *argv[]) {
         QFile file(QDir(fixture).filePath("sample.txt"));
         if (!file.open(QIODevice::WriteOnly) || file.write("sample") != 6) return 7;
         file.close();
-        selectFolder(fixture);
+        QFile other(QDir(fixture).filePath("other.txt"));
+        if (!other.open(QIODevice::WriteOnly) || other.write("other") != 5) return 7;
+        other.close();
+        selectFilePaths({file.fileName()});
         numbered->setChecked(false);
         prefix->setText("test_");
         previewButton->click();

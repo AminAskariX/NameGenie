@@ -16,6 +16,7 @@ Safe use and privacy
 • Only choose folders you intend to rename. System, application installation and drive-root folders are blocked by the rename engine.
 • Review a fresh preview and back up important files before confirming. Rollback and crash recovery are best effort; they are not backups.
 • The program uses a local SQLite database. JSON history exports contain paths, file names and SHA-256 fingerprints. Keep these reports private and only import trusted reports for the same folder.
-• No account or cloud service is required. The installer is unsigned.
+• No account or cloud service is required for renaming. The optional update checker contacts GitHub for the latest release and verifies package SHA-256 before use. No filename or history data is sent. The installer is unsigned.
+• Optional Explorer Send to shortcut for selected files; removed on uninstall. Naming templates and preferences are stored locally.
 
 License: MIT. Read the license agreement before proceeding.

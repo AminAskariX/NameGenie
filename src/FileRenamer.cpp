@@ -78,7 +78,16 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
     if (filters.isEmpty()) filters << QStringLiteral("*");
     QStringList names = dir.entryList(filters, QDir::Files | QDir::NoSymLinks, QDir::Name);
     names.erase(std::remove_if(names.begin(), names.end(), [](const QString &name) { return name.startsWith(".namegenie-", Qt::CaseInsensitive); }), names.end());
+    if (!selectedFiles.isEmpty()) {
+        QSet<QString> allowed;
+        for (const auto &name : selectedFiles) allowed.insert(name);
+        names.erase(std::remove_if(names.begin(), names.end(), [&](const QString &name) { return !allowed.contains(name); }), names.end());
+    }
     if (!ascending) std::reverse(names.begin(), names.end());
+    if (names.size() > 10000) {
+        if (error) *error = ng::text("Batch exceeds recovery entry limit", "تعداد فایل‌ها از ظرفیت بازیابی بیشتر است.");
+        return {};
+    }
     if (names.isEmpty()) {
         if (error) *error = ng::text("No matching files were found.", "فایلی برای تغییر نام پیدا نشد.");
         return {};

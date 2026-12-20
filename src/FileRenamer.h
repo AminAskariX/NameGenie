@@ -10,6 +10,7 @@ class FileRenamer {
 public:
     explicit FileRenamer(const QString &folderPath);
     void setHistoryCommit(std::function<bool(const QByteArray &, QString *)> callback) { historyCommit = callback; }
+    void setSelectedFiles(const QStringList &names) { selectedFiles = names; }
     void setPrefix(const QString &value);
     void setSuffix(const QString &value);
     void setNumbering(bool ascending);
@@ -35,6 +36,7 @@ private:
     bool execute(QVector<Change> changes, QString *error) const;
     QVector<Change> plan(QString *error) const;
     QString folderPath, prefix, suffix;
+    QStringList selectedFiles;
     bool ascending = true, regex = false, normalize = false, numbered = true;
     QString search, replacement, filter;
     int start = 1, padding = 1;

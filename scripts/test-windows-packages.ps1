@@ -28,7 +28,9 @@ try {
     foreach ($lang in @('english','farsi')) {
         $expected = if ($lang -eq 'farsi') { 'fa' } else { 'en' }
         $installed = Join-Path $work $lang
-    Invoke-CheckedProcess (Join-Path $root 'out/NameGenie-Setup-x64.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',("/LANG=" + $lang),("/DIR=" + '"' + $installed + '"')) $work
+    Invoke-CheckedProcess (Join-Path $root 'out/NameGenie-Setup-x64.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/TASKS=sendtoicon',("/LANG=" + $lang),("/DIR=" + '"' + $installed + '"')) $work
+    $shortcut = Join-Path ([Environment]::GetFolderPath('SendTo')) 'NameGenie.lnk'
+    if (!(Test-Path $shortcut)) { throw 'Explorer Send to shortcut missing' }
     if (!(Test-Path (Join-Path $installed 'installer-language.ini'))) { throw 'Installer language preference missing' }
     Invoke-CheckedProcess (Join-Path $installed 'NameGenie.exe') @('--smoke-test',("--expect-language=" + $expected)) $installed
     $uninstaller = Get-ChildItem -LiteralPath $installed -Filter 'unins*.exe' | Select-Object -First 1
@@ -38,6 +40,7 @@ try {
     $deadline = (Get-Date).AddSeconds(30)
     while ((Test-Path (Join-Path $installed 'NameGenie.exe')) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
     if (Test-Path (Join-Path $installed 'NameGenie.exe')) { throw 'Executable was not uninstalled' }
+    if (Test-Path $shortcut) { throw 'Explorer shortcut was not removed' }
     }
     Write-Host 'English and Persian portable and installed launches, language handoff, RTL/LTR switching, theme switching, preview and SQLite checks, and uninstall succeeded.'
 } finally {
