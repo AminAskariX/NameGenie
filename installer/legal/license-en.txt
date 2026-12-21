@@ -1,6 +1,6 @@
-﻿NameGenie — License agreement
+﻿RenameX — License agreement
 
-The MIT license below governs NameGenie. Installation does not introduce additional restrictions on rights granted by the MIT license. The program performs file renaming; maintain backups and inspect your previews.
+The MIT license below governs RenameX. Installation does not introduce additional restrictions on rights granted by the MIT license. The program performs file renaming; maintain backups and inspect your previews.
 
 MIT License
 

@@ -1,27 +1,27 @@
 <div align="center">
 
-<img src="resources/namegenie.png" width="80" alt="NameGenie logo" />
+<img src="resources/renamex.png" width="80" alt="RenameX logo" />
 
-# NameGenie
+# RenameX
 
 **Smart batch file & folder renaming · تغییر نام هوشمند گروهی فایل‌ها و پوشه‌ها**
 
-[![Windows build](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml/badge.svg)](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml)
+[![Windows build](https://github.com/AminAskariX/RenameX/actions/workflows/windows-build.yml/badge.svg)](https://github.com/AminAskariX/RenameX/actions/workflows/windows-build.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Qt](https://img.shields.io/badge/Qt-6.8-41CD52)](https://www.qt.io/)
 [![C++](https://img.shields.io/badge/C%2B%2B-17-00599C)](https://isocpp.org/)
 
-[English](#english) · [فارسی](#persian) · [Releases](https://github.com/AminAskariX/NameGenie/releases) · [Issues](https://github.com/AminAskariX/NameGenie/issues)
+[English](#english) · [فارسی](#persian) · [Releases](https://github.com/AminAskariX/RenameX/releases) · [Issues](https://github.com/AminAskariX/RenameX/issues)
 
 ### Download for Windows x64 · دانلود نسخه ویندوز
 
-[![Latest stable release](https://img.shields.io/github/v/release/AminAskariX/NameGenie?label=stable&color=238636)](https://github.com/AminAskariX/NameGenie/releases/latest)
+[![Latest stable release](https://img.shields.io/github/v/release/AminAskariX/RenameX?label=stable&color=238636)](https://github.com/AminAskariX/RenameX/releases/latest)
 
-[**Download Installer (.exe) · دانلود نصب‌کننده**](https://github.com/AminAskariX/NameGenie/releases/latest/download/NameGenie-Setup-x64.exe)
+[**Download Installer (.exe) · دانلود نصب‌کننده**](https://github.com/AminAskariX/RenameX/releases/latest/download/RenameX-Setup-x64.exe)
 
-[**Download Portable (.zip) · دانلود نسخه پرتابل**](https://github.com/AminAskariX/NameGenie/releases/latest/download/NameGenie-windows-x64.zip)
+[**Download Portable (.zip) · دانلود نسخه پرتابل**](https://github.com/AminAskariX/RenameX/releases/latest/download/RenameX-windows-x64.zip)
 
-[All release files and SHA-256 checksums · فایل‌های انتشار و هش‌ها](https://github.com/AminAskariX/NameGenie/releases/latest)
+[All release files and SHA-256 checksums · فایل‌های انتشار و هش‌ها](https://github.com/AminAskariX/RenameX/releases/latest)
 
 No compiler or Qt installation required · بدون نیاز به کامپایلر یا نصب Qt
 
@@ -34,7 +34,10 @@ No compiler or Qt installation required · بدون نیاز به کامپایل
 
 ## English
 
-NameGenie is a Persian-first desktop utility for organizing files with configurable batch renaming rules, built with C++17 and Qt Widgets. It works locally without an account or cloud service; an optional update checker contacts GitHub.
+RenameX is a Persian-first desktop utility for organizing files with configurable batch renaming rules, built with C++17 and Qt Widgets. It works locally without an account or cloud service; an optional update checker contacts GitHub.
+
+### Upgrading from NameGenie
+RenameX is the new identity of the same project, beginning with v0.4.0. Close the old app and manually download the new installer from Releases once; the old updater cannot reliably follow the repository rename. The installer retains its original installation ID and preserves the existing settings, templates and SQLite history. Legacy local directory and recovery-journal identifiers are intentionally retained so interrupted operations can still be recovered. Portable users should extract the new ZIP to a separate directory.
 
 ### Features
 
@@ -55,7 +58,7 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 | History | Local SQLite history and JSON import/export |
 | Extension preservation | Retain the original final extension |
 | Saved templates | Save, recall, and delete up to 50 local naming rule templates |
-| Selected files | File picker and Explorer right-click → Send to → NameGenie; only selected files are processed |
+| Selected files | File picker and Explorer right-click → Send to → RenameX; only selected files are processed |
 | Online updates | Optional startup check, latest stable version in About, SHA-256 verified download |
 | Bilingual workspace | English / فارسی with live LTR/RTL switching and saved preference |
 | Appearance and preview | Light / dark themes, split-pane rules, verified original/proposed name table |
@@ -63,7 +66,7 @@ NameGenie is a Persian-first desktop utility for organizing files with configura
 
 ### Quick start
 
-Select files or a whole folder, recall a naming template or set rules, and preview before applying. In Explorer, select files from one folder and use **Send to → NameGenie** (on Windows 11, first open Show more options). The installer optionally creates the per-user shortcut; no shell extension or registry-wide modification is needed. The About screen links to the developer website and GitHub, checks GitHub for the latest stable version, and downloads only an official asset with its published SHA-256 digest. Installed users can choose to start the verified installer; portable users extract the verified ZIP manually. No update is installed silently.
+Select files or a whole folder, recall a naming template or set rules, and preview before applying. In Explorer, select files from one folder and use **Send to → RenameX** (on Windows 11, first open Show more options). The installer optionally creates the per-user shortcut; no shell extension or registry-wide modification is needed. The About screen links to the developer website and GitHub, checks GitHub for the latest stable version, and downloads only an official asset with its published SHA-256 digest. Installed users can choose to start the verified installer; portable users extract the verified ZIP manually. No update is installed silently.
 
 Choose English or فارسی and a light or dark appearance in the header. Preferences are saved locally. Setup includes a bilingual information page and MIT license acceptance; its language becomes the initial app language unless a saved preference exists.
 
@@ -83,22 +86,22 @@ Examples (numbering disabled unless shown):
 
 ### Windows downloads and build
 
-Download the Windows x64 installer or portable ZIP from [GitHub Releases](https://github.com/AminAskariX/NameGenie/releases). If a new release is still being built, check [Windows executable CI](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) for its status. The release workflow requires regression tests, portable and installed application launch checks, uninstall, and SHA-256 verification before publication.
+Download the Windows x64 installer or portable ZIP from [GitHub Releases](https://github.com/AminAskariX/RenameX/releases). If a new release is still being built, check [Windows executable CI](https://github.com/AminAskariX/RenameX/actions/workflows/windows-build.yml) for its status. The release workflow requires regression tests, portable and installed application launch checks, uninstall, and SHA-256 verification before publication.
 
 Install Qt 6.8.3, MinGW 13.1 x64 and optionally Inno Setup 6. Add qmake, mingw32-make and windeployqt to PATH.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/NameGenie.iss
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/RenameX.iss
 ```
 
 | Output | Purpose |
 | --- | --- |
-| `out/NameGenie-windows-x64.zip` | Portable package including Qt dependencies |
-| `out/NameGenie-Setup-x64.exe` | Per-user installer with uninstall support |
+| `out/RenameX-windows-x64.zip` | Portable package including Qt dependencies |
+| `out/RenameX-Setup-x64.exe` | Per-user installer with uninstall support |
 | `*.sha256` | CI integrity checksums |
 
-Extract the portable package before launching NameGenie.exe. It is not a standalone single-file executable. Alternatively, open NameGenie.pro in Qt Creator and select a compatible kit.
+Extract the portable package before launching RenameX.exe. It is not a standalone single-file executable. Alternatively, open RenameX.pro in Qt Creator and select a compatible kit.
 
 ### Stable release process
 
@@ -121,9 +124,9 @@ Back up important files. Rollback is best effort. Undo/redo history is persisted
 | Path | Purpose |
 | --- | --- |
 | `src/` | Qt interface and rename engine |
-| `NameGenie.pro` | qmake project |
+| `RenameX.pro` | qmake project |
 | `scripts/build-windows.ps1` | Portable build and deployment |
-| `installer/NameGenie.iss` | Inno Setup definition |
+| `installer/RenameX.iss` | Inno Setup definition |
 | `.github/workflows/` | Automated builds |
 
 ### Roadmap
@@ -147,7 +150,10 @@ Back up important files. Rollback is best effort. Undo/redo history is persisted
 
 <div dir="rtl" align="right">
 
-NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌دهی و تغییر نام گروهی فایل‌هاست. این برنامه با C++17 و Qt توسعه یافته و بدون حساب کاربری یا سرویس ابری، روی سیستم شما اجرا می‌شود.
+RenameX ابزار دسکتاپ فارسی‌محور برای سازمان‌دهی و تغییر نام گروهی فایل‌هاست. این برنامه با C++17 و Qt توسعه یافته و بدون حساب کاربری یا سرویس ابری، روی سیستم شما اجرا می‌شود.
+
+### مهاجرت از NameGenie
+از نسخه 0.4.0، نام همین پروژه به RenameX تغییر یافته است. برنامه قبلی را ببندید و یک‌بار نصب‌کننده جدید را از بخش Releases به‌صورت دستی دریافت و نصب کنید؛ به‌روزرسان قدیمی ممکن است مسیر جدید مخزن را دنبال نکند. شناسه نصب، مسیر داده محلی، تنظیمات، قالب‌ها و تاریخچه SQLite حفظ می‌شوند. شناسه‌های داخلی گزارش بازیابی قدیمی عمداً نگه داشته شده‌اند تا عملیات ناتمام قابل بازیابی باقی بمانند. کاربران نسخه پرتابل، بسته جدید را در پوشه جداگانه استخراج کنند.
 
 ### امکانات
 
@@ -168,7 +174,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 | تاریخچه | ذخیره محلی SQLite و ورود و خروج JSON |
 | حفظ پسوند | حفظ آخرین پسوند اصلی فایل |
 | قالب‌ها | ذخیره، فراخوانی و حذف حداکثر ۵۰ قالب نام‌گذاری محلی |
-| فایل‌های منتخب | انتخاب فایل یا کلیک راست Explorer → Send to → NameGenie؛ فقط فایل‌های انتخاب‌شده |
+| فایل‌های منتخب | انتخاب فایل یا کلیک راست Explorer → Send to → RenameX؛ فقط فایل‌های انتخاب‌شده |
 | به‌روزرسانی آنلاین | بررسی اختیاری هنگام اجرا، آخرین نسخه پایدار در About و دانلود با اعتبارسنجی SHA-256 |
 | رابط دوزبانه | فارسی و انگلیسی با تغییر زنده RTL/LTR و ذخیره انتخاب |
 | ظاهر و پیش‌نمایش | تم روشن/تیره، فضای کاری دوپنجره‌ای و جدول نام اصلی و پیشنهادی |
@@ -176,7 +182,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### شروع کار
 
-فایل‌های دلخواه یا یک پوشه را انتخاب کنید، قالب را فراخوانی یا قوانین را تنظیم کرده و پیش‌نمایش را بررسی کنید. در Explorer فایل‌های یک پوشه را انتخاب و از کلیک راست، **Send to → NameGenie** را بزنید (در ویندوز ۱۱ ابتدا Show more options). نصب‌کننده میانبر اختیاری حساب کاربر را ایجاد می‌کند؛ افزونه سیستمی نصب نمی‌شود. در صفحه درباره، لینک سایت طراح و گیت‌هاب، نسخه جاری و نسخه پایدار جدید و دانلود با اعتبارسنجی SHA-256 در دسترس است. نصب به‌روزرسانی تنها با تأیید کاربر انجام می‌شود؛ کاربران پرتابل بسته را دستی استخراج می‌کنند.
+فایل‌های دلخواه یا یک پوشه را انتخاب کنید، قالب را فراخوانی یا قوانین را تنظیم کرده و پیش‌نمایش را بررسی کنید. در Explorer فایل‌های یک پوشه را انتخاب و از کلیک راست، **Send to → RenameX** را بزنید (در ویندوز ۱۱ ابتدا Show more options). نصب‌کننده میانبر اختیاری حساب کاربر را ایجاد می‌کند؛ افزونه سیستمی نصب نمی‌شود. در صفحه درباره، لینک سایت طراح و گیت‌هاب، نسخه جاری و نسخه پایدار جدید و دانلود با اعتبارسنجی SHA-256 در دسترس است. نصب به‌روزرسانی تنها با تأیید کاربر انجام می‌شود؛ کاربران پرتابل بسته را دستی استخراج می‌کنند.
 
 از بالای برنامه زبان فارسی یا انگلیسی و تم روشن یا تیره را انتخاب کنید. تنظیمات محلی ذخیره می‌شوند. نصب‌کننده دوزبانه شامل اطلاعات و پذیرش مجوز MIT است و زبان انتخابی نصب را در اجرای اولیه به برنامه منتقل می‌کند؛ انتخاب قبلی کاربر حفظ می‌شود.
 
@@ -198,7 +204,7 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 
 ### نصب و کامپایل
 
-نصب‌کننده و نسخه پرتابل ویندوز x64 را از [GitHub Releases](https://github.com/AminAskariX/NameGenie/releases) دریافت کنید. وضعیت ساخت نسخه جدید در [GitHub Actions](https://github.com/AminAskariX/NameGenie/actions/workflows/windows-build.yml) قابل مشاهده است. انتشار پایدار به موفقیت تست‌های رگرسیون، اجرای نسخه پرتابل و نصب‌شده، حذف نصب و اعتبارسنجی SHA-256 وابسته است.
+نصب‌کننده و نسخه پرتابل ویندوز x64 را از [GitHub Releases](https://github.com/AminAskariX/RenameX/releases) دریافت کنید. وضعیت ساخت نسخه جدید در [GitHub Actions](https://github.com/AminAskariX/RenameX/actions/workflows/windows-build.yml) قابل مشاهده است. انتشار پایدار به موفقیت تست‌های رگرسیون، اجرای نسخه پرتابل و نصب‌شده، حذف نصب و اعتبارسنجی SHA-256 وابسته است.
 
 برای ساخت محلی، Qt 6.8.3، کیت MinGW 13.1 x64 و در صورت نیاز Inno Setup 6 را نصب کنید. دستورهای بخش انگلیسی را اجرا کنید یا پروژه را در Qt Creator باز کنید.
 

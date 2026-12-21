@@ -541,23 +541,29 @@ private slots:
         QCOMPARE(array.first().toObject().value("prefix").toString(),QString("IMG_"));
     }
     void verifyUpdateMetadata() {
-        QJsonObject asset{{"name","NameGenie-Setup-x64.exe"},{"state","uploaded"},
-            {"browser_download_url","https://github.com/AminAskariX/NameGenie/releases/download/v0.4.0/NameGenie-Setup-x64.exe"},
+        QJsonObject asset{{"name","RenameX-Setup-x64.exe"},{"state","uploaded"},
+            {"browser_download_url","https://github.com/AminAskariX/RenameX/releases/download/v0.4.0/RenameX-Setup-x64.exe"},
             {"digest","sha256:" + QString(64,'a')},{"size",12345}};
         QJsonObject release{{"tag_name","v0.4.0"},{"draft",false},{"prerelease",false},{"assets",QJsonArray{asset}}};
         ng::ReleaseAsset result;
-        QVERIFY(ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
+        QVERIFY(ng::parseStableRelease(QJsonDocument(release).toJson(),"RenameX-Setup-x64.exe",result));
         QCOMPARE(result.version,QString("0.4.0"));
         QVERIFY(ng::newerVersion(result.version,"0.3.0"));
-        QVERIFY(!ng::newerVersion("0.3.0","0.3.0"));
-        asset["browser_download_url"] = "https://example.com/NameGenie-Setup-x64.exe";
+        // A retired or unrelated repository URL must never be used by the new updater.
+        asset["browser_download_url"] = "https://github.com/AminAskariX/NameGenie/releases/download/v0.4.0/RenameX-Setup-x64.exe";
         release["assets"] = QJsonArray{asset};
-        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
+        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"RenameX-Setup-x64.exe",result));
+        asset["browser_download_url"] = "https://github.com/AminAskariX/RenameX/releases/download/v0.4.0/RenameX-Setup-x64.exe";
+        release["assets"] = QJsonArray{asset};
+        QVERIFY(!ng::newerVersion("0.3.0","0.3.0"));
+        asset["browser_download_url"] = "https://example.com/RenameX-Setup-x64.exe";
+        release["assets"] = QJsonArray{asset};
+        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"RenameX-Setup-x64.exe",result));
         QVERIFY(!result.valid());
-        asset["browser_download_url"] = "https://github.com/AminAskariX/NameGenie/releases/download/v0.4.0/NameGenie-Setup-x64.exe";
+        asset["browser_download_url"] = "https://github.com/AminAskariX/RenameX/releases/download/v0.4.0/RenameX-Setup-x64.exe";
         asset["digest"] = "sha256:abc";
         release["assets"] = QJsonArray{asset};
-        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"NameGenie-Setup-x64.exe",result));
+        QVERIFY(!ng::parseStableRelease(QJsonDocument(release).toJson(),"RenameX-Setup-x64.exe",result));
     }
 };
 QTEST_GUILESS_MAIN(RenamerTest)

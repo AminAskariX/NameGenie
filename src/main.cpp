@@ -201,8 +201,11 @@ static void setAppearance(QApplication &app, bool dark) {
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
+    // Preserve the existing NameGenie data directory, including settings, presets and history.
     app.setApplicationName("NameGenie");
-    app.setWindowIcon(QIcon(":/brand/namegenie.png"));
+    const QString compatibleDataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    app.setApplicationName("RenameX");
+    app.setWindowIcon(QIcon(":/brand/renamex.png"));
     app.setStyle(QStyleFactory::create("Fusion"));
 #ifdef Q_OS_WIN
     app.setFont(QFont(QStringLiteral("Segoe UI"), 10));
@@ -214,7 +217,8 @@ int main(int argc, char *argv[]) {
         if (!args.at(i).startsWith("--")) requestedFiles.append(args.at(i));
     QTemporaryDir smokeDir;
     if (smokeTest && !smokeDir.isValid()) return 2;
-    const QString dataDir = smokeTest ? smokeDir.path() : QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = smokeTest ? smokeDir.path() : compatibleDataDir;
+    if (smokeTest && (QFileInfo(compatibleDataDir).fileName() != "NameGenie" || app.applicationName() != "RenameX")) return 7;
     if (dataDir.isEmpty() || !QDir().mkpath(dataDir)) return 2;
     QSettings prefs(QDir(dataDir).filePath("preferences.ini"), QSettings::IniFormat);
     QSettings installed(QDir(app.applicationDirPath()).filePath("installer-language.ini"), QSettings::IniFormat);
@@ -231,7 +235,7 @@ int main(int argc, char *argv[]) {
     ng::WidgetTranslator translator;
     if (ng::persian()) app.installTranslator(&translator);
     app.setLayoutDirection(ng::persian() ? Qt::RightToLeft : Qt::LeftToRight);
-    QString version = QStringLiteral("0.3.2");
+    QString version = QStringLiteral("0.4.0");
     QFile versionFile(QDir(app.applicationDirPath()).filePath("release-version.txt"));
     if (versionFile.open(QIODevice::ReadOnly)) {
         const auto candidate = QString::fromUtf8(versionFile.read(64)).trimmed();
@@ -242,6 +246,7 @@ int main(int argc, char *argv[]) {
     setAppearance(app, dark);
 
     QMainWindow window;
+    // Retain the legacy single-instance channel for the same data directory.
     const QString serverName = "NameGenie-" + QString::fromLatin1(
         QCryptographicHash::hash(dataDir.toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
     QLockFile lock(QDir(dataDir).filePath("history.lock"));
@@ -262,7 +267,7 @@ int main(int argc, char *argv[]) {
                 }
             }
         }
-        QMessageBox::warning(&window, "NameGenie", text("Another instance is active or busy. Close its dialog and try again.",
+        QMessageBox::warning(&window, "RenameX", text("Another instance is active or busy. Close its dialog and try again.",
             "نمونه دیگری از برنامه فعال یا مشغول است. پنجره محاوره‌ای آن را ببندید و دوباره تلاش کنید."));
         return 1;
     }
@@ -270,7 +275,7 @@ int main(int argc, char *argv[]) {
     QString storageError;
     const bool storageReady = store.open(&storageError);
     if (smokeTest && !storageReady) return 4;
-    if (!storageReady) QMessageBox::warning(&window, "NameGenie", text("Local history is unavailable: ", "ذخیره محلی تاریخچه در دسترس نیست: ") + storageError);
+    if (!storageReady) QMessageBox::warning(&window, "RenameX", text("Local history is unavailable: ", "ذخیره محلی تاریخچه در دسترس نیست: ") + storageError);
 
     auto *root = new QWidget;
     root->setObjectName("workspace");
@@ -291,7 +296,7 @@ int main(int argc, char *argv[]) {
 
     auto *header = new QHBoxLayout;
     auto *brand = label("brand");
-    brand->setText("NameGenie");
+    brand->setText("RenameX");
     brand->setLayoutDirection(Qt::LeftToRight);
     auto *description = label("muted");
     description->setWordWrap(true);
@@ -300,7 +305,7 @@ int main(int argc, char *argv[]) {
     brandGroup->addWidget(brand);
     brandGroup->addWidget(description);
     auto *logo = label();
-    logo->setPixmap(QPixmap(":/brand/namegenie.png").scaled(42, 42, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logo->setPixmap(QPixmap(":/brand/renamex.png").scaled(42, 42, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     logo->setFixedSize(44, 44);
     header->addWidget(logo);
     header->addLayout(brandGroup, 1);
@@ -629,7 +634,7 @@ int main(int argc, char *argv[]) {
     };
     auto invalidate = [&]() { completed=false; requestPreview(false); };
     auto translateUi = [&]() {
-        window.setWindowTitle(text("NameGenie — Batch rename", "NameGenie — تغییر نام گروهی"));
+        window.setWindowTitle(text("RenameX — Batch rename", "RenameX — تغییر نام گروهی"));
         description->setText(text("Batch file renaming · v", "تغییر نام گروهی فایل‌ها · نسخه ") + version);
         theme->setAccessibleName(text("Appearance", "ظاهر"));
         theme->setItemText(0, text("Light", "روشن"));
@@ -733,7 +738,7 @@ int main(int argc, char *argv[]) {
     });
 
     const bool installedApp = QFileInfo::exists(QDir(app.applicationDirPath()).filePath("installer-language.ini"));
-    const QString assetName = installedApp ? "NameGenie-Setup-x64.exe" : "NameGenie-windows-x64.zip";
+    const QString assetName = installedApp ? "RenameX-Setup-x64.exe" : "RenameX-windows-x64.zip";
     ng::UpdateClient updater(&window);
     ng::ReleaseAsset latest;
     enum class UpdateState { Unchecked, Checking, Failed, Current, Available, Downloading, Verified };
@@ -743,7 +748,7 @@ int main(int argc, char *argv[]) {
     aboutDialog.setMinimumWidth(440);
     auto *aboutLayout = new QVBoxLayout(&aboutDialog);
     auto *aboutLogo = label();
-    aboutLogo->setPixmap(QPixmap(":/brand/namegenie.png").scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    aboutLogo->setPixmap(QPixmap(":/brand/renamex.png").scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     aboutLogo->setAlignment(Qt::AlignCenter);
     aboutLayout->addWidget(aboutLogo);
     auto *aboutTitle = label("heading");
@@ -777,11 +782,11 @@ int main(int argc, char *argv[]) {
     updateButtons->addWidget(closeAbout);
     aboutLayout->addLayout(updateButtons);
     auto refreshAbout = [&]() {
-        aboutDialog.setWindowTitle(text("About NameGenie", "درباره NameGenie"));
-        aboutTitle->setText("NameGenie");
+        aboutDialog.setWindowTitle(text("About RenameX", "درباره RenameX"));
+        aboutTitle->setText("RenameX");
         author->setText(text("Designed and developed by M. Amin Askari\nMIT License · Persian roots. Digital future.",
             "طراحی و برنامه‌نویسی: م. امین عسکری\nمجوز MIT · ریشه‌های ایرانی، آینده دیجیتال."));
-        links->setText(QStringLiteral("<a href=\"https://AminAskariX.ir\">%1</a> · <a href=\"https://github.com/AminAskariX\">GitHub</a> · <a href=\"https://github.com/AminAskariX/NameGenie/releases/latest\">%2</a>")
+        links->setText(QStringLiteral("<a href=\"https://AminAskariX.ir\">%1</a> · <a href=\"https://github.com/AminAskariX\">GitHub</a> · <a href=\"https://github.com/AminAskariX/RenameX/releases/latest\">%2</a>")
             .arg(text("Website", "وب‌سایت طراح"), text("Releases", "نسخه‌ها")));
         currentVersion->setText(text("Installed version: %1", "نسخه جاری: %1").arg(version));
         latestVersion->setText(text("Latest stable version: %1", "آخرین نسخه پایدار: %1").arg(latest.version.isEmpty() ? text("Not checked", "بررسی نشده") : latest.version));
@@ -836,19 +841,19 @@ int main(int argc, char *argv[]) {
             refreshAbout();
             if (!error.isEmpty()) return;
             if (installedApp) {
-                const auto message = text("SHA-256 verified. The installer is unsigned. Close NameGenie and start the downloaded installer now?",
+                const auto message = text("SHA-256 verified. The installer is unsigned. Close RenameX and start the downloaded installer now?",
                     "SHA-256 تأیید شد. نصب‌کننده امضای دیجیتال ندارد. برنامه بسته و نصب‌کننده دانلودشده اجرا شود؟");
-                if (QMessageBox::question(&aboutDialog, "NameGenie", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                if (QMessageBox::question(&aboutDialog, "RenameX", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
                     // Verify again after the confirmation; do not run a changed file.
                     QFile candidate(path);
                     QCryptographicHash hash(QCryptographicHash::Sha256);
                     const bool verified = candidate.open(QIODevice::ReadOnly) && hash.addData(&candidate) && hash.result() == asset.digest;
                     candidate.close();
                     if (verified && QProcess::startDetached(path, QStringList(), QFileInfo(path).absolutePath())) app.quit();
-                    else QMessageBox::warning(&aboutDialog,"NameGenie",text("Could not start the verified installer.","اجرای نصب‌کننده اعتبارسنجی‌شده ممکن نشد."));
+                    else QMessageBox::warning(&aboutDialog,"RenameX",text("Could not start the verified installer.","اجرای نصب‌کننده اعتبارسنجی‌شده ممکن نشد."));
                 }
             } else {
-                QMessageBox::information(&aboutDialog, "NameGenie", text("The portable ZIP is verified. Extract it to a new folder after closing the application.",
+                QMessageBox::information(&aboutDialog, "RenameX", text("The portable ZIP is verified. Extract it to a new folder after closing the application.",
                     "بسته پرتابل اعتبارسنجی شد. پس از بستن برنامه آن را در پوشه جدید استخراج کنید."));
                 QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
             }
@@ -909,7 +914,7 @@ int main(int argc, char *argv[]) {
         prefs.setValue("presets", QJsonDocument(presets).toJson(QJsonDocument::Compact));
         prefs.sync();
         if (prefs.status() != QSettings::NoError)
-            QMessageBox::warning(&window,"NameGenie",text("Could not save templates.","ذخیره قالب‌ها ممکن نشد."));
+            QMessageBox::warning(&window,"RenameX",text("Could not save templates.","ذخیره قالب‌ها ممکن نشد."));
     };
     QObject::connect(presetCombo, &QComboBox::currentIndexChanged, &window, [&](int index) {
         presetLoad->setEnabled(index > 0);
@@ -930,11 +935,11 @@ int main(int argc, char *argv[]) {
             {"ascending",order->currentData().toBool()},{"start",fStart->value()},{"digits",fPadding->value()}}}};
         const int idx = presetIndex(name);
         if (!ng::validPreset(preset) || (idx < 0 && presets.size() >= 50)) {
-            QMessageBox::warning(&window,"NameGenie",text("Invalid template or storage limit reached (50).","قالب نامعتبر است یا ظرفیت ۵۰ قالب تکمیل شده است."));
+            QMessageBox::warning(&window,"RenameX",text("Invalid template or storage limit reached (50).","قالب نامعتبر است یا ظرفیت ۵۰ قالب تکمیل شده است."));
             return;
         }
         if (idx >= 0) {
-            if (QMessageBox::question(&window,"NameGenie",text("Replace the existing template?","قالب موجود جایگزین شود؟"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+            if (QMessageBox::question(&window,"RenameX",text("Replace the existing template?","قالب موجود جایگزین شود؟"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
             presets.replace(idx,preset);
         } else presets.append(preset);
         prefs.setValue("lastPreset",name);
@@ -963,7 +968,7 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(presetDelete, &QPushButton::clicked, &window, [&]() {
         const int idx = presetIndex(presetCombo->currentData().toString());
-        if (idx < 0 || QMessageBox::question(&window,"NameGenie",text("Delete this saved template?","این قالب ذخیره‌شده حذف شود؟"),
+        if (idx < 0 || QMessageBox::question(&window,"RenameX",text("Delete this saved template?","این قالب ذخیره‌شده حذف شود؟"),
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
         presets.removeAt(idx);
         prefs.remove("lastPreset");
@@ -990,7 +995,7 @@ int main(int argc, char *argv[]) {
             QString error;
             if (!store.load(activeFolder, snapshot, &error) ||
                 (!snapshot.isEmpty() && !renamer->restoreSnapshot(snapshot, &error)))
-                QMessageBox::warning(&window, "NameGenie", text("Could not restore history: ", "بازیابی تاریخچه ناموفق بود: ") + error);
+                QMessageBox::warning(&window, "RenameX", text("Could not restore history: ", "بازیابی تاریخچه ناموفق بود: ") + error);
         }
         folderPath->setText(activeFolder);
         folderPath->setToolTip(activeFolder);
@@ -999,7 +1004,7 @@ int main(int argc, char *argv[]) {
         if (rebuildPreview) rebuildPreview(); else refreshState();
         const QFileInfo journal(QDir(activeFolder).filePath(".namegenie-recovery.json"));
         if (journal.exists() || journal.isSymLink())
-            QMessageBox::warning(&window, "NameGenie", text("An interrupted operation was found. Inspect original and temporary files first. Do not delete the journal.",
+            QMessageBox::warning(&window, "RenameX", text("An interrupted operation was found. Inspect original and temporary files first. Do not delete the journal.",
                 "گزارش عملیات ناقص پیدا شد. ابتدا فایل‌های اصلی و موقت را بررسی کنید؛ گزارش را حذف نکنید."));
     };
     QObject::connect(browse, &QPushButton::clicked, &window, [&]() {
@@ -1028,7 +1033,7 @@ int main(int argc, char *argv[]) {
             if (!seen.contains(f.fileName())) { seen.insert(f.fileName()); names.append(f.fileName()); }
         }
         if (!valid || names.isEmpty()) {
-            QMessageBox::warning(&window,"NameGenie",text("Choose regular files from one folder (maximum 10,000). No files were changed.",
+            QMessageBox::warning(&window,"RenameX",text("Choose regular files from one folder (maximum 10,000). No files were changed.",
                 "فایل‌های عادی یک پوشه را انتخاب کنید (حداکثر ۱۰٬۰۰۰). هیچ فایلی تغییر نکرد."));
             return;
         }
@@ -1133,7 +1138,7 @@ int main(int argc, char *argv[]) {
         }
     });
     auto confirm = [&](const QString &message) {
-        return QMessageBox::question(&window, "NameGenie", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+        return QMessageBox::question(&window, "RenameX", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
     };
     QObject::connect(apply, &QPushButton::clicked, &window, [&]() {
         if (!renamer || preview.isEmpty() || stale || incomplete || !previewError.isEmpty()) return;
@@ -1145,7 +1150,7 @@ int main(int argc, char *argv[]) {
         configure(*renamer);
         QString error;
         const bool ok=renamer->applyPreview(shownEntries,shownChanges,&error);
-        if (!ok) QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? text("Rename failed.", "تغییر نام ناموفق بود.") : error);
+        if (!ok) QMessageBox::warning(&window, "RenameX", error.isEmpty() ? text("Rename failed.", "تغییر نام ناموفق بود.") : error);
         if (ok && !selectedNames.isEmpty()) {
             QHash<QString,QString> renamed;
             for(const auto &pair:shownChanges) renamed.insert(pair.first,pair.second);
@@ -1159,7 +1164,7 @@ int main(int argc, char *argv[]) {
                                          text("Redo the last operation?", "آخرین عملیات مجدداً اجرا شود؟"))) return;
         QString error;
         const bool ok = reverse ? renamer->undo(&error) : renamer->redo(&error);
-        if (!ok) QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? text("No operation available.", "عملیاتی موجود نیست.") : error);
+        if (!ok) QMessageBox::warning(&window, "RenameX", error.isEmpty() ? text("No operation available.", "عملیاتی موجود نیست.") : error);
         selectedNames.clear(); completed = ok; rebuildPreview();
     };
     QObject::connect(undo, &QPushButton::clicked, &window, [&]() { replay(true); });
@@ -1181,9 +1186,9 @@ int main(int argc, char *argv[]) {
         if (!renamer) return;
         QString error;
         const auto report = renamer->inspectRecovery(&error);
-        if (!error.isEmpty()) { QMessageBox::warning(&window, "NameGenie", error); return; }
+        if (!error.isEmpty()) { QMessageBox::warning(&window, "RenameX", error); return; }
         QMessageBox dialog(&window);
-        dialog.setWindowTitle("NameGenie");
+        dialog.setWindowTitle("RenameX");
         dialog.setText(text("Read-only inspection. No files were modified.", "بررسی فقط خواندنی است؛ هیچ فایلی تغییر نکرد."));
         dialog.setDetailedText(report.join("\n"));
         dialog.exec();
@@ -1193,8 +1198,8 @@ int main(int argc, char *argv[]) {
             "فقط پس از بررسی گزارش مورد اعتماد ادامه دهید. فایل‌های معتبر به نام اولیه بازمی‌گردند. ادامه؟"))) return;
         QString error;
         const bool ok = renamer->recoverStagedFiles(&error);
-        if (!ok) QMessageBox::warning(&window, "NameGenie", error);
-        else QMessageBox::information(&window, "NameGenie", text("Recovery and final verification completed.", "بازگردانی و اعتبارسنجی نهایی انجام شد."));
+        if (!ok) QMessageBox::warning(&window, "RenameX", error);
+        else QMessageBox::information(&window, "RenameX", text("Recovery and final verification completed.", "بازگردانی و اعتبارسنجی نهایی انجام شد."));
         selectedNames.clear(); completed = ok; rebuildPreview();
     });
     QObject::connect(importHistory, &QAction::triggered, &window, [&]() {
@@ -1203,18 +1208,18 @@ int main(int argc, char *argv[]) {
         if (path.isEmpty() || !confirm(text("Import only a trusted report. Existing history is replaced; no files are renamed now. Continue?",
             "فقط گزارش مورد اعتماد را وارد کنید. تاریخچه فعلی جایگزین می‌شود؛ هیچ فایلی اکنون تغییر نام نمی‌یابد. ادامه؟"))) return;
         QString error;
-        if (!renamer->importHistory(path, &error)) { QMessageBox::warning(&window, "NameGenie", error); return; }
+        if (!renamer->importHistory(path, &error)) { QMessageBox::warning(&window, "RenameX", error); return; }
         if (storageReady && !store.save(activeFolder, renamer->historySnapshot(), &error))
-            QMessageBox::warning(&window, "NameGenie", text("History loaded, but could not be saved: ", "تاریخچه بارگذاری شد اما ذخیره ناموفق بود: ") + error);
+            QMessageBox::warning(&window, "RenameX", text("History loaded, but could not be saved: ", "تاریخچه بارگذاری شد اما ذخیره ناموفق بود: ") + error);
         completed = false; rebuildPreview();
     });
     QObject::connect(exportHistory, &QAction::triggered, &window, [&]() {
         if (!renamer) return;
-        const QString path = QFileDialog::getSaveFileName(&window, text("Export history", "خروجی تاریخچه"), "NameGenie-history.json", "JSON (*.json)", nullptr, QFileDialog::DontUseNativeDialog);
+        const QString path = QFileDialog::getSaveFileName(&window, text("Export history", "خروجی تاریخچه"), "RenameX-history.json", "JSON (*.json)", nullptr, QFileDialog::DontUseNativeDialog);
         if (path.isEmpty()) return;
         QString error;
-        if (!renamer->exportHistory(path, &error)) QMessageBox::warning(&window, "NameGenie", error);
-        else QMessageBox::information(&window, "NameGenie", text("Report saved. It contains paths and filenames; keep it private.", "گزارش ذخیره شد؛ شامل مسیر پوشه و نام فایل‌هاست. آن را محرمانه نگه دارید."));
+        if (!renamer->exportHistory(path, &error)) QMessageBox::warning(&window, "RenameX", error);
+        else QMessageBox::information(&window, "RenameX", text("Report saved. It contains paths and filenames; keep it private.", "گزارش ذخیره شد؛ شامل مسیر پوشه و نام فایل‌هاست. آن را محرمانه نگه دارید."));
     });
     translateUi();
     refreshScopeTabs();

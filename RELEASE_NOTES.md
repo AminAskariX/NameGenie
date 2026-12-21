@@ -1,25 +1,21 @@
-# NameGenie v0.3.2 — Preview stability and large folders
+# RenameX v0.4.0 — New identity
 
 ## English
+- Rename NameGenie to RenameX across the application, installer, Explorer Send to shortcut, portable package, build pipeline and bilingual documentation.
+- Introduce a new minimal jade and mint X application icon.
+- Preserve the existing Inno Setup installation ID, settings, templates, SQLite history, lock and recovery format. In-place installation removes known legacy executable and shortcuts.
+- Validate renamed update assets via the GitHub API and publisher SHA-256 metadata.
+- Test both installed languages, portable launches, the regression suite and a verified v0.3.2-to-v0.4.0 installer upgrade before stable publication.
 
-- Move inventory and preview planning off the GUI thread, with cancellation, debounce, a single active worker, and generation checks so outdated results cannot replace the latest selection.
-- Replace per-cell table widgets and per-row icon lookups with a lightweight virtual table model and fixed type column.
-- Stream directory entries once per preview, compile wildcards once, and reuse the same inventory for collision checks and naming proposals.
-- For over 10,000 matches, show a partial inventory with an explicit warning; do not permit partial execution. Cap overall scans at 250,000 entries.
-- Revalidate the complete displayed entry list and exact proposed names immediately before committing a rename. Keep file selection across successful renamed entries.
-- Extend Windows package smoke tests with a 1,600-entry mixed folder, actual debounced typing, invalid regex, scope changes and rapid folder switching; add a real over-limit fixture to engine tests.
-
-The rename/undo operation itself remains synchronous and may take time while hashing large files. The installer is unsigned. Manual Windows 10/11 verification and exact reproduction of the customer's original crash require their environment or diagnostic logs.
+**Upgrade:** Close the old application and install the new package manually once. The old updater cannot follow the repository rename reliably. Back up important files and keep pending recovery journals. The installer remains unsigned.
 
 ## فارسی
+- تغییر نام NameGenie به RenameX در رابط برنامه، نصب‌کننده، میانبر کلیک راست (Send to)، بسته پرتابل، فرایند ساخت و مستندات دوزبانه.
+- معرفی آیکون مینیمال X با رنگ یشمی و نعنایی.
+- حفظ شناسه نصب قبلی، تنظیمات، قالب‌ها، تاریخچه SQLite، قفل و قالب فایل بازیابی. حذف فایل اجرایی و میانبرهای قدیمی شناخته‌شده هنگام نصب ارتقایی.
+- اعتبارسنجی بسته‌های جدید از طریق API گیت‌هاب و هش SHA-256.
+- الزام آزمون رگرسیون، نسخه پرتابل، نصب دو زبانه و ارتقا از نسخه 0.3.2 قبل از انتشار پایدار.
 
-- انتقال اسکن و پیش‌نمایش به پردازش پس‌زمینه، لغو درخواست قبلی، تأخیر کوتاه پس از تایپ و نمایش فقط جدیدترین نتیجه.
-- جایگزینی جدول سلولی سنگین با مدل سبک؛ حذف ساخت آیتم و آیکون مجزا برای هر ردیف.
-- اسکن پیوسته یک‌مرحله‌ای، کامپایل یک‌باره فیلترهای wildcard و استفاده از فهرست واحد برای بررسی تداخل و نام پیشنهادی.
-- نمایش فهرست ناقص با هشدار برای بیش از ۱۰٬۰۰۰ مورد مطابق و غیرفعال‌بودن اجرا؛ سقف اسکن ۲۵۰٬۰۰۰ مورد.
-- اعتبارسنجی مجدد فهرست و نام‌های پیشنهادی پیش از اجرا؛ حفظ محدوده انتخابی پس از تغییر نام موفق.
-- گسترش آزمون‌های ویندوز با ۱۶۰۰ آیتم ترکیبی، تایپ پی‌درپی، Regex نامعتبر، تغییر نوع و تعویض سریع پوشه و آزمون عبور از سقف ایمن عملیات.
-
-اجرای واقعی تغییر نام و هش فایل‌های بزرگ ممکن است زمان‌بر باشد. نصب‌کننده فاقد امضای دیجیتال است. بازتولید دقیق کرش گزارش‌شده در محیط کاربر و بررسی دستی ویندوز ۱۰/۱۱ به‌صورت مستقل باقی می‌ماند.
+**مهاجرت:** برنامه قبلی را ببندید و یک‌بار نصب‌کننده جدید را دستی نصب کنید. به‌روزرسان قدیمی ممکن است تغییر مسیر مخزن را دنبال نکند. از فایل‌های مهم پشتیبان بگیرید و گزارش‌های بازیابی ناتمام را حذف نکنید. نصب‌کننده هنوز امضای دیجیتال ندارد.
 
 **PERSIAN ROOTS. DIGITAL FUTURE. — ریشه‌های ایرانی، آینده دیجیتال.**

@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: namegenie-windows-${{ github.ref }}
+  group: renamex-windows-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -58,21 +58,31 @@ jobs:
         run: |
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if (!(Test-Path $iscc)) { throw 'Inno Setup 6 not found' }
-          & $iscc "/DMyAppVersion=$env:BUILD_VERSION" installer/NameGenie.iss
+          & $iscc "/DMyAppVersion=$env:BUILD_VERSION" installer/RenameX.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-          $hash = (Get-FileHash out/NameGenie-Setup-x64.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  NameGenie-Setup-x64.exe" | Set-Content out/NameGenie-Setup-x64.exe.sha256 -Encoding ascii
-      - name: Test portable and installer packages
+          $hash = (Get-FileHash out/RenameX-Setup-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  RenameX-Setup-x64.exe" | Set-Content out/RenameX-Setup-x64.exe.sha256 -Encoding ascii
+      - name: Fetch verified previous installer for upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: ./scripts/test-windows-packages.ps1
+        run: |
+          New-Item -ItemType Directory -Force out/legacy | Out-Null
+          gh release download v0.3.2 --repo $env:GITHUB_REPOSITORY --pattern NameGenie-Setup-x64.exe --dir out/legacy
+          if ($LASTEXITCODE -ne 0) { throw 'Previous release download failed' }
+          $digest = (Get-FileHash out/legacy/NameGenie-Setup-x64.exe -Algorithm SHA256).Hash.ToLower()
+          if ($digest -ne '5a53121833eae87045a9b26d48af686e814d993e3b1772701511fd241fe911d1') { throw 'Previous installer hash mismatch' }
+      - name: Test portable, installer and in-place upgrade
+        shell: pwsh
+        run: ./scripts/test-windows-packages.ps1 -LegacyInstaller (Resolve-Path out/legacy/NameGenie-Setup-x64.exe).Path
       - uses: actions/upload-artifact@v4
         with:
-          name: NameGenie-windows-x64
+          name: RenameX-windows-x64
           path: |
-            out/NameGenie-windows-x64.zip
-            out/NameGenie-windows-x64.zip.sha256
-            out/NameGenie-Setup-x64.exe
-            out/NameGenie-Setup-x64.exe.sha256
+            out/RenameX-windows-x64.zip
+            out/RenameX-windows-x64.zip.sha256
+            out/RenameX-Setup-x64.exe
+            out/RenameX-Setup-x64.exe.sha256
           if-no-files-found: error
   publish:
     needs: build
@@ -86,7 +96,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: NameGenie-windows-x64
+          name: RenameX-windows-x64
           path: release-assets
       - name: Publish verified stable release
         env:
@@ -110,10 +120,10 @@ jobs:
             exit 1
           fi
           cd release-assets
-          sha256sum -c NameGenie-windows-x64.zip.sha256
-          sha256sum -c NameGenie-Setup-x64.exe.sha256
+          sha256sum -c RenameX-windows-x64.zip.sha256
+          sha256sum -c RenameX-Setup-x64.exe.sha256
           cd ..
-          gh release create "$tag" release-assets/NameGenie-windows-x64.zip release-assets/NameGenie-windows-x64.zip.sha256 release-assets/NameGenie-Setup-x64.exe release-assets/NameGenie-Setup-x64.exe.sha256 --target "$GITHUB_SHA" --title "NameGenie $tag" --notes-file RELEASE_NOTES.md --draft
+          gh release create "$tag" release-assets/RenameX-windows-x64.zip release-assets/RenameX-windows-x64.zip.sha256 release-assets/RenameX-Setup-x64.exe release-assets/RenameX-Setup-x64.exe.sha256 --target "$GITHUB_SHA" --title "RenameX $tag" --notes-file RELEASE_NOTES.md --draft
           gh release view "$tag" --json assets --jq '.assets | length' | grep -qx 4
           gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json isDraft,isPrerelease,url
