@@ -37,11 +37,11 @@ inline bool parseStableRelease(const QByteArray &json, const QString &assetName,
     if (!QRegularExpression("^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$").match(tag).hasMatch() ||
         !root.value("draft").isBool() || !root.value("prerelease").isBool() ||
         root.value("draft").toBool() || root.value("prerelease").toBool()) return false;
-    if (assetName != "NameGenie-Setup-x64.exe" && assetName != "NameGenie-windows-x64.zip") return false;
+    if (assetName != "RenameX-Setup-x64.exe" && assetName != "RenameX-windows-x64.zip") return false;
     for (const auto &value : root.value("assets").toArray()) {
         const auto asset = value.toObject();
         if (asset.value("name").toString() != assetName) continue;
-        const QString expected = QStringLiteral("https://github.com/AminAskariX/NameGenie/releases/download/") + tag + "/" + assetName;
+        const QString expected = QStringLiteral("https://github.com/AminAskariX/RenameX/releases/download/") + tag + "/" + assetName;
         const QString digest = asset.value("digest").toString();
         const qint64 size = qint64(asset.value("size").toDouble());
         if (asset.value("state").toString() != "uploaded" || asset.value("browser_download_url").toString() != expected ||
@@ -62,9 +62,9 @@ public:
     bool busy() const { return active != nullptr; }
     void check(const QString &assetName, std::function<void(ReleaseAsset, QString)> done) {
         if (busy()) return;
-        QNetworkRequest req(QUrl("https://api.github.com/repos/AminAskariX/NameGenie/releases/latest"));
+        QNetworkRequest req(QUrl("https://api.github.com/repos/AminAskariX/RenameX/releases/latest"));
         req.setRawHeader("Accept", "application/vnd.github+json");
-        req.setRawHeader("User-Agent", "NameGenie-updater");
+        req.setRawHeader("User-Agent", "RenameX-updater");
         req.setTransferTimeout(15000);
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
         auto *reply = network.get(req);
@@ -93,7 +93,7 @@ public:
             done({}, text("Downloads folder unavailable.", "پوشه دانلود در دسترس نیست."));
             return;
         }
-        auto dir = std::make_shared<QTemporaryDir>(QDir(downloads).filePath("NameGenie-update-XXXXXX"));
+        auto dir = std::make_shared<QTemporaryDir>(QDir(downloads).filePath("RenameX-update-XXXXXX"));
         if (!dir->isValid()) { done({}, text("Cannot create update folder.", "ایجاد پوشه به‌روزرسانی ممکن نیست.")); return; }
         const QString path = QDir(dir->path()).filePath(asset.name);
         auto file = std::make_shared<QSaveFile>(path);
@@ -103,7 +103,7 @@ public:
         auto received = std::make_shared<qint64>(0);
         auto failed = std::make_shared<bool>(false);
         QNetworkRequest req(asset.url);
-        req.setRawHeader("User-Agent", "NameGenie-updater");
+        req.setRawHeader("User-Agent", "RenameX-updater");
         req.setTransferTimeout(30000);
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::UserVerifiedRedirectPolicy);
         auto *reply = network.get(req);

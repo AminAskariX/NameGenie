@@ -1,6 +1,6 @@
 QT += core sql gui widgets network concurrent
 CONFIG += c++17
-TARGET = NameGenie
+TARGET = RenameX
 TEMPLATE = app
 SOURCES += src/main.cpp \
            src/FileRenamer.cpp
@@ -10,4 +10,4 @@ HEADERS += src/HistoryStore.h
 
 HEADERS += src/Presets.h src/UpdateClient.h
 RESOURCES += resources/brand.qrc
-win32:RC_ICONS = resources/namegenie.ico
+win32:RC_ICONS = resources/renamex.ico

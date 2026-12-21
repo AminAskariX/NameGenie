@@ -1,9 +1,9 @@
-﻿NAMEGENIE — INSTALLATION INFORMATION
+﻿RENAMEX — INSTALLATION INFORMATION
 
-NameGenie is a local, offline batch file-renaming utility for Windows x64.
+RenameX is a local, offline batch file-renaming utility for Windows x64.
 Developer: M. Amin Askari | AminAskariX.ir
-Source and updates: https://github.com/AminAskariX/NameGenie
-Support: https://github.com/AminAskariX/NameGenie/issues
+Source and updates: https://github.com/AminAskariX/RenameX
+Support: https://github.com/AminAskariX/RenameX/issues
 
 Installation
 • Installs for the current Windows user; no administrator privileges required.

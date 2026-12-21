@@ -1,9 +1,9 @@
-﻿NAMEGENIE — اطلاعات نصب
+﻿RENAMEX — اطلاعات نصب
 
-NameGenie ابزار محلی و آفلاین تغییر نام گروهی فایل‌ها برای ویندوز x64 است.
+RenameX ابزار محلی و آفلاین تغییر نام گروهی فایل‌ها برای ویندوز x64 است.
 طراحی و برنامه‌نویسی: م. امین عسکری | AminAskariX.ir
-سورس و به‌روزرسانی: https://github.com/AminAskariX/NameGenie
-پشتیبانی: https://github.com/AminAskariX/NameGenie/issues
+سورس و به‌روزرسانی: https://github.com/AminAskariX/RenameX
+پشتیبانی: https://github.com/AminAskariX/RenameX/issues
 
 نحوه نصب
 • نصب برای حساب کاربری فعلی و بدون دسترسی مدیر انجام می‌شود.

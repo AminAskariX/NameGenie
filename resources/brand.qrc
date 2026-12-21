@@ -1,6 +1,6 @@
 <RCC>
   <qresource prefix="/brand">
-    <file alias="namegenie.png">namegenie.png</file>
+    <file alias="renamex.png">renamex.png</file>
     <file alias="chevron-light.png">chevron-light.png</file>
     <file alias="chevron-dark.png">chevron-dark.png</file>
   </qresource>
