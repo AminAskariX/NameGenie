@@ -108,6 +108,10 @@ Extract the portable package before launching NameGenie.exe. It is not a standal
 
 Use the history toolbar to save a versioned JSON snapshot of undo/redo batches. Reports contain folder paths, filenames and SHA-256 fingerprints; keep them private if needed. Trusted reports can be imported for the same folder. SQLite restores per-folder history automatically when reopening a folder.
 
+### Preview performance and large folders
+
+Preview work runs in a background task, using a single streaming scan and a virtualized table. The latest changes win when typing or switching folders; Apply remains disabled until a complete, current, valid preview is ready. For more than 10,000 matching entries, the table shows a clearly marked partial inventory, with no proposed changes or Apply action. Choose a narrower name filter or selected subset. Total scan limit: 250,000 directory entries; choose a smaller folder if hit. Actual rename and content fingerprint checks can still take time on large batches. No file contents are read during preview.
+
 ### Safety and limitations
 
 Back up important files. Rollback is best effort. Undo/redo history is persisted locally in SQLite. SHA-256 content fingerprints reject modified files before undo/redo. Identical-content replacements and concurrent changes are not reliably detected. Hashing large files can slow operations. Interrupted batches retain `.namegenie-recovery.json` for read-only inspection and conservative rollback. Do not delete the journal before reviewing files. Case-only changes, overlapping rename chains and batches over 10,000 entries are rejected. Power-loss durability is not guaranteed. System, installation and drive-root folders are rejected; still review previews and never process other applications’ or important system-related files. The engine processes direct regular files and child directories only, excluding hidden items, symlinks and junctions. Folder identity is checked by filesystem object ID on the same volume; contents inside the directory are not hashed or changed. Common user special folders, installation/system folders and folders with a pending immediate recovery manifest are protected. Undo/redo history for a renamed child's own path is not automatically migrated. Case-only and overlapping names remain unsupported. The installer is not code-signed. Automated startup and installer smoke tests are required for stable publication; they do not substitute for full manual UI testing.
@@ -207,6 +211,10 @@ NameGenie ابزار دسکتاپ فارسی‌محور برای سازمان‌
 ### خروجی تاریخچه
 
 از نوار ابزار تاریخچه می‌توانید گزارش JSON شامل مسیر پوشه، نام فایل‌ها و اثر انگشت SHA-256 ذخیره کنید. گزارش ممکن است اطلاعات خصوصی داشته باشد. ورود گزارش معتبر برای همان پوشه و بازیابی خودکار تاریخچه محلی SQLite هنگام بازکردن پوشه پشتیبانی می‌شود.
+
+### عملکرد پیش‌نمایش و پوشه‌های بزرگ
+
+پیش‌نمایش در پس‌زمینه با اسکن پیوسته و جدول سبک اجرا می‌شود. با تغییر سریع قوانین یا پوشه، فقط آخرین نتیجه معتبر نمایش داده می‌شود و اجرا تا تکمیل پیش‌نمایش معتبر غیرفعال است. اگر بیش از ۱۰٬۰۰۰ مورد مطابق باشد، فهرست به‌صورت آشکار ناقص نمایش داده می‌شود و اجرا غیرفعال می‌ماند. فیلتر نام را محدود کنید یا بخشی را انتخاب کنید. سقف اسکن کلی ۲۵۰٬۰۰۰ مورد است؛ در صورت عبور، پوشه کوچک‌تری انتخاب کنید. اجرای واقعی و هش محتوای فایل‌های بزرگ ممکن است زمان‌بر باشد؛ پیش‌نمایش محتوای فایل‌ها را نمی‌خواند.
 
 ### امنیت و محدودیت‌ها
 

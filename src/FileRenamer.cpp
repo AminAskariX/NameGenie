@@ -2,6 +2,7 @@
 #include "Localization.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -69,47 +70,56 @@ void FileRenamer::setAdvanced(const QString &s, const QString &r, bool rx, const
     search=s; replacement=r; regex=rx; filter=f; start=n; padding=p; normalize=norm; numbered=num;
 }
 
-static bool protectedFolder(const QString &path) {
-    const QDir folder(path);
-    if (folder.isRoot()) return true;
+static QString canonicalKey(const QString &path) {
+    if (path.isEmpty()) return {};
+    const QDir dir(path);
+    const auto real=dir.canonicalPath();
+    return QDir::cleanPath(real.isEmpty()?dir.absolutePath():real).toCaseFolded();
+}
+static QStringList systemRoots() {
+    QStringList roots;
 #ifdef Q_OS_WIN
-    auto canonical = [](const QString &value) {
-        const QDir dir(value);
-        const auto real = dir.canonicalPath();
-        return QDir::cleanPath(real.isEmpty() ? dir.absolutePath() : real).toCaseFolded();
-    };
-    const auto candidate = canonical(path);
-    const QStringList roots{
-        qEnvironmentVariable("WINDIR"), qEnvironmentVariable("SystemRoot"),
-        qEnvironmentVariable("ProgramFiles"), qEnvironmentVariable("ProgramFiles(x86)"),
-        qEnvironmentVariable("ProgramW6432"), qEnvironmentVariable("ProgramData"),
-        QCoreApplication::applicationDirPath()
-    };
-    for (const auto &root : roots) {
-        if (root.isEmpty()) continue;
-        const auto resolved = canonical(root);
-        if (candidate == resolved || candidate.startsWith(resolved + '/')) return true;
+    for (const auto &path:{qEnvironmentVariable("WINDIR"),qEnvironmentVariable("SystemRoot"),
+        qEnvironmentVariable("ProgramFiles"),qEnvironmentVariable("ProgramFiles(x86)"),
+        qEnvironmentVariable("ProgramW6432"),qEnvironmentVariable("ProgramData"),QCoreApplication::applicationDirPath()}) {
+        const auto key=canonicalKey(path); if(!key.isEmpty()) roots<<key;
     }
 #endif
+    roots.removeDuplicates();
+    return roots;
+}
+static bool insideSystemRoot(const QString &candidate,const QStringList &roots) {
+    for (const auto &root:roots) if(candidate==root || candidate.startsWith(root+'/')) return true;
     return false;
 }
-
-static bool protectedDirectoryEntry(const QString &path) {
-    if (protectedFolder(path)) return true;
-    const auto candidate = QDir(path).canonicalPath().toCaseFolded();
-    if (candidate.isEmpty()) return true;
-    QStringList locations{QDir::homePath(), QCoreApplication::applicationDirPath()};
-    for (const auto location : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation,
-        QStandardPaths::DownloadLocation, QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation,
-        QStandardPaths::MoviesLocation, QStandardPaths::AppLocalDataLocation, QStandardPaths::AppDataLocation})
-        locations << QStandardPaths::standardLocations(location);
-    for (const auto &location : locations) {
+static bool protectedFolder(const QString &path) {
+    return QDir(path).isRoot() || insideSystemRoot(canonicalKey(path),systemRoots());
+}
+static QStringList specialRoots() {
+    QStringList locations{QDir::homePath(),QCoreApplication::applicationDirPath()};
+    for (const auto location:{QStandardPaths::DesktopLocation,QStandardPaths::DocumentsLocation,
+        QStandardPaths::DownloadLocation,QStandardPaths::PicturesLocation,QStandardPaths::MusicLocation,
+        QStandardPaths::MoviesLocation,QStandardPaths::AppLocalDataLocation,QStandardPaths::AppDataLocation})
+        locations<<QStandardPaths::standardLocations(location);
+    QStringList roots;
+    for (const auto &location:locations) {
         if (location.isEmpty()) continue;
-        const auto resolved = QDir(location).canonicalPath().toCaseFolded();
-        if (!resolved.isEmpty() && (candidate == resolved || resolved.startsWith(candidate + '/'))) return true;
+        const auto resolved=QDir(location).canonicalPath().toCaseFolded();
+        if (!resolved.isEmpty()) roots<<resolved;
     }
+    roots.removeDuplicates(); return roots;
+}
+static bool protectedDirectoryEntry(const QString &path,const QStringList &systems,const QStringList &specials) {
+    if (QDir(path).isRoot()) return true;
+    const auto candidate=QDir(path).canonicalPath().toCaseFolded();
+    if (candidate.isEmpty() || insideSystemRoot(candidate,systems)) return true;
+    for (const auto &resolved:specials)
+        if (candidate==resolved || resolved.startsWith(candidate+'/')) return true;
     const QFileInfo journal(QDir(path).filePath(".namegenie-recovery.json"));
     return journal.exists() || journal.isSymLink();
+}
+static bool protectedDirectoryEntry(const QString &path) {
+    return protectedDirectoryEntry(path,systemRoots(),specialRoots());
 }
 static bool matchesFingerprint(const QFileInfo &info, bool directory, const QByteArray &digest) {
     return !digest.isEmpty() && (directory ? info.isDir() && !info.isJunction() : info.isFile()) &&
@@ -135,35 +145,102 @@ static QStringList wildcardFilters(const QString &value) {
     if (result.isEmpty()) result << QStringLiteral("*");
     return result;
 }
-QVector<FileRenamer::Entry> FileRenamer::matchingEntries(QString *error) const {
-    if (error) error->clear();
+static bool stopped(const std::atomic_bool *cancel) {
+    return cancel && cancel->load(std::memory_order_relaxed);
+}
+
+FileRenamer::Scan FileRenamer::scan(const std::atomic_bool *cancel) const {
+    Scan result;
+    if (stopped(cancel)) { result.cancelled = true; return result; }
     QDir dir(folderPath);
-    if (!dir.exists()) {
-        if (error) *error = ng::text("Folder unavailable.", "پوشه در دسترس نیست.");
-        return {};
+    if (!dir.exists() || !dir.isReadable()) {
+        result.error = ng::text("Folder unavailable or unreadable.", "پوشه در دسترس یا قابل خواندن نیست.");
+        return result;
     }
-    QDir::Filters flags = QDir::NoDotAndDotDot | QDir::NoSymLinks;
-    if (scope != Scope::Folders) flags |= QDir::Files;
-    if (scope != Scope::Files) flags |= QDir::Dirs;
-    const auto fileFilters = wildcardFilters(filter), directoryFilters = wildcardFilters(folderFilter);
-    const QSet<QString> selected(selectedFiles.begin(), selectedFiles.end());
-    QVector<Entry> entries;
-    for (const auto &info : dir.entryInfoList(flags, QDir::Name)) {
-        if (info.isSymLink() || info.isJunction() || (!info.isDir() && !info.isFile()) ||
-            info.fileName().startsWith(".namegenie-", Qt::CaseInsensitive) ||
-            (!selected.isEmpty() && !selected.contains(info.fileName())) ||
-            !QDir::match(info.isDir() ? directoryFilters : fileFilters, info.fileName())) continue;
-        entries.append({info.fileName(), info.isDir()});
-        if (entries.size() > 10000) {
-            if (error) *error = ng::text("More than 10,000 matching entries. Narrow the filter.", "بیش از ۱۰٬۰۰۰ مورد مطابق است؛ فیلتر را محدود کنید.");
-            return {};
+    // Compile filters once; QDir::match per item recompiles each wildcard.
+    auto compile = [](const QString &value) {
+        QVector<QRegularExpression> patterns;
+        for (const auto &f : wildcardFilters(value))
+            patterns.append(QRegularExpression(QRegularExpression::wildcardToRegularExpression(f),
+                QRegularExpression::CaseInsensitiveOption));
+        return patterns;
+    };
+    if (filter.size()>4096 || folderFilter.size()>4096) {
+        result.error=ng::text("Filter is too long.", "فیلتر بیش از حد طولانی است.");
+        return result;
+    }
+    if (wildcardFilters(filter).size()>64 || wildcardFilters(folderFilter).size()>64) {
+        result.error=ng::text("Use at most 64 wildcard patterns per filter.", "برای هر فیلتر حداکثر ۶۴ الگو وارد کنید.");
+        return result;
+    }
+    const auto fileFilters=compile(filter), directoryFilters=compile(folderFilter);
+    auto matches = [](const QVector<QRegularExpression> &patterns, const QString &name) {
+        for (const auto &p : patterns) if (p.match(name).hasMatch()) return true;
+        return false;
+    };
+    const QSet<QString> selected(selectedFiles.begin(),selectedFiles.end());
+    // One streaming scan. Include hidden/system entries in destination checks, but
+    // never propose changes to them. Do not allocate an unbounded QFileInfoList.
+    QDirIterator it(folderPath,QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    int visited=0;
+    while (it.hasNext()) {
+        if (stopped(cancel)) { result.cancelled=true; return result; }
+        it.next();
+        if (++visited > ScanLimit) {
+            result.incomplete=true;
+            result.error=ng::text("Folder scan limit reached (250,000 entries). Choose a smaller folder.", "حد اسکن پوشه (۲۵۰٬۰۰۰ مورد) تکمیل شد؛ پوشه کوچک‌تری انتخاب کنید.");
+            break;
         }
+        const QFileInfo info=it.fileInfo();
+        const QString name=info.fileName();
+        ++result.occupied[name.toCaseFolded()];
+        #ifdef Q_OS_WIN
+        const auto native=QDir::toNativeSeparators(info.absoluteFilePath());
+        const DWORD attrs=GetFileAttributesW(reinterpret_cast<LPCWSTR>(native.utf16()));
+        if (attrs==INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_SYSTEM)) continue;
+#endif
+        if (info.isHidden() || info.isSymLink() || info.isJunction() ||
+            name.startsWith(".namegenie-",Qt::CaseInsensitive) ||
+            (!selected.isEmpty() && !selected.contains(name))) continue;
+        const bool directory=info.isDir();
+        if ((directory && scope==Scope::Files) || (!directory && (scope==Scope::Folders || !info.isFile()))) continue;
+        if (!matches(directory?directoryFilters:fileFilters,name)) continue;
+        if (result.entries.size() >= BatchLimit) {
+            result.incomplete=true;
+            result.error=ng::text("More than 10,000 matching entries. Preview is partial; narrow the filter or select a subset. Apply is disabled.", "بیش از ۱۰٬۰۰۰ مورد مطابق است. پیش‌نمایش ناقص است؛ فیلتر را محدود یا بخشی را انتخاب کنید. اجرا غیرفعال است.");
+            break;
+        }
+        result.entries.append({name,directory});
     }
-    if (!ascending) std::reverse(entries.begin(), entries.end());
-    return entries;
+    std::sort(result.entries.begin(),result.entries.end(),[](const Entry &a,const Entry &b) {
+        return QString::compare(a.name,b.name,Qt::CaseSensitive)<0;
+    });
+    if (!ascending) std::reverse(result.entries.begin(),result.entries.end());
+    return result;
+}
+
+QVector<FileRenamer::Entry> FileRenamer::matchingEntries(QString *error) const {
+    const auto result=scan();
+    if (error) *error=result.error;
+    return result.error.isEmpty()?result.entries:QVector<Entry>{};
 }
 
 QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
+    if (protectedFolder(folderPath)) {
+        if(error)*error=ng::text("System, installation and drive-root folders are protected.", "پوشه‌های سیستمی، محل نصب و ریشه درایو محافظت می‌شوند.");
+        return {};
+    }
+    const auto result=scan();
+    return planFrom(result,error);
+}
+
+QVector<FileRenamer::Change> FileRenamer::planFrom(const Scan &inventory, QString *error, const std::atomic_bool *cancel) const {
+    if (error) error->clear();
+    if (inventory.cancelled || stopped(cancel)) return {};
+    if (!inventory.error.isEmpty()) { if (error) *error=inventory.error; return {}; }
+    for (const auto &rule : {prefix,suffix,search,replacement,filter,folderPrefix,folderSuffix,folderSearch,folderReplacement,folderFilter}) {
+        if (rule.size()>4096) { if(error)*error=ng::text("Naming rule is too long.", "قانون نام‌گذاری بیش از حد طولانی است."); return {}; }
+    }
     if (protectedFolder(folderPath)) {
         if (error) *error = ng::text("System, installation and drive-root folders are protected.", "پوشه‌های سیستمی، محل نصب و ریشه درایو محافظت می‌شوند.");
         return {};
@@ -180,19 +257,28 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
         if (error) *error = ng::text("The folder is unavailable or not writable.", "پوشه در دسترس یا قابل نوشتن نیست.");
         return {};
     }
-    const auto entries = matchingEntries(error);
+    const auto &entries = inventory.entries;
     if (entries.isEmpty()) {
         if (error && error->isEmpty()) *error = ng::text("No matching files or folders were found.", "فایل یا پوشه‌ای مطابق فیلتر یافت نشد.");
         return {};
     }
     QVector<Change> changes;
     QSet<QString> targets, sources;
-    for (const auto &entry : entries) sources.insert(entry.name);
-    QSet<QString> blocked;
-    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
-        if (!sources.contains(entry)) blocked.insert(entry.toCaseFolded());
-    int fileIndex = 0, folderIndex = 0;
     for (const auto &entry : entries) {
+        const auto key=entry.name.toCaseFolded();
+        if (sources.contains(key)) {
+            if(error)*error=ng::text("Case-insensitive source collision.", "تداخل مبدأ بدون توجه به بزرگی و کوچکی حروف.");
+            return {};
+        }
+        sources.insert(key);
+    }
+    const auto systems=systemRoots();
+    const auto specials=scope==Scope::Files?QStringList{}:specialRoots();
+    int fileIndex = 0, folderIndex = 0;
+    const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression controls(QStringLiteral("[\\x00-\\x1f]"));
+    for (const auto &entry : entries) {
+        if (stopped(cancel)) return {};
         const QString name = entry.name;
         const bool directory = entry.directory;
         const int i = directory ? folderIndex++ : fileIndex++;
@@ -213,20 +299,18 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
             ((directory ? folderNumbered : numbered) ? QString::number(qint64(directory ? folderStart : start) + i).rightJustified(directory ? folderPadding : padding, '0') : QString()) +
             (extension.isEmpty() ? QString() : QStringLiteral(".") + extension);
         const QString key = target.toCaseFolded();
-        static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)"), QRegularExpression::CaseInsensitiveOption);
-        static const QRegularExpression controls(QStringLiteral("[\\x00-\\x1f]"));
         if (target.startsWith(".namegenie-", Qt::CaseInsensitive) || reserved.match(target).hasMatch() || controls.match(target).hasMatch() || target.toUtf8().size() > 255 || target.isEmpty() || target == "." || target == ".." ||
             target.contains('/') || target.contains('\\') || target.contains(':') ||
             target.contains('*') || target.contains('?') || target.contains('"') ||
             target.contains('<') || target.contains('>') || target.contains('|') ||
             target.endsWith(' ') || target.endsWith('.') ||
-            targets.contains(key) || blocked.contains(key)) {
+            targets.contains(key) || (inventory.occupied.contains(key) && (!sources.contains(key) || inventory.occupied.value(key)>1))) {
             if (error) *error = ng::text("Invalid or duplicate destination: %1", "نام مقصد نامعتبر یا تکراری است: %1").arg(target);
             return {};
         }
         targets.insert(key);
         if (name != target) {
-            if (directory && protectedDirectoryEntry(dir.filePath(name))) {
+            if (directory && protectedDirectoryEntry(dir.filePath(name),systems,specials)) {
                 if (error) *error = ng::text("Protected folder or pending recovery: %1", "پوشه محافظت‌شده یا دارای بازیابی معوق: %1").arg(name);
                 return {};
             }
@@ -245,6 +329,24 @@ QVector<FileRenamer::Change> FileRenamer::plan(QString *error) const {
     return changes;
 }
 
+FileRenamer::PreviewResult FileRenamer::analyze(bool inventoryOnly,const std::atomic_bool *cancel) const {
+    auto inventory=scan(cancel);
+    PreviewResult result;
+    result.entries=std::move(inventory.entries);
+    // QVector is implicitly shared. Reuse the exact listing for validation.
+    inventory.entries=result.entries;
+    result.error=inventory.error;
+    result.incomplete=inventory.incomplete;
+    result.cancelled=inventory.cancelled;
+    if (result.cancelled || stopped(cancel)) { result.cancelled=true; return result; }
+    if (!inventoryOnly && result.error.isEmpty()) {
+        const auto changes=planFrom(inventory,&result.error,cancel);
+        if (stopped(cancel)) { result.cancelled=true; return result; }
+        for (const auto &change : changes) result.changes.append(qMakePair(change.original,change.target));
+    }
+    return result;
+}
+
 QVector<QPair<QString, QString>> FileRenamer::previewPairs(QString *error) const {
     QVector<QPair<QString, QString>> result;
     for (const auto &change : plan(error)) result.append(qMakePair(change.original, change.target));
@@ -259,7 +361,22 @@ QStringList FileRenamer::previewChanges(QString *error) const {
 }
 
 bool FileRenamer::applyChanges(QString *error) {
-    auto changes = plan(error);
+    return commitPlan(plan(error),error);
+}
+bool FileRenamer::applyPreview(const QVector<Entry> &expectedEntries,const QVector<QPair<QString,QString>> &expectedChanges,QString *error) {
+    const auto inventory=scan();
+    auto changes=planFrom(inventory,error);
+    QVector<QPair<QString,QString>> pairs;
+    for (const auto &change:changes) pairs.append(qMakePair(change.original,change.target));
+    if (!inventory.error.isEmpty() || inventory.incomplete || changes.isEmpty() ||
+        inventory.entries!=expectedEntries || pairs!=expectedChanges) {
+        if (error && error->isEmpty()) *error=ng::text("Contents or rules changed; refresh the preview. No changes applied.",
+            "محتویات یا قوانین تغییر کردند؛ پیش‌نمایش را تازه کنید. هیچ تغییری اجرا نشد.");
+        return false;
+    }
+    return commitPlan(std::move(changes),error);
+}
+bool FileRenamer::commitPlan(QVector<Change> changes,QString *error) {
     if (changes.isEmpty()) return false;
     for (auto &change : changes) {
         change.digest = fingerprint(QDir(folderPath).filePath(change.original), change.directory);
@@ -324,8 +441,17 @@ bool FileRenamer::execute(QVector<Change> changes, QString *error) const {
         }
         sources.insert(change.original);
     }
-    for (const auto &entry : dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+    QDirIterator occupied(dir.absolutePath(),QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    int visited=0;
+    while(occupied.hasNext()) {
+        occupied.next();
+        if (++visited>ScanLimit) {
+            if(error)*error=ng::text("Folder scan limit reached; no changes applied.","حد اسکن پوشه تکمیل شد؛ هیچ تغییری اجرا نشد.");
+            return false;
+        }
+        const auto entry=occupied.fileName();
         if (!sources.contains(entry)) targets.insert(entry.toCaseFolded());
+    }
     for (const auto &change : changes) {
         const auto key = change.target.toCaseFolded();
         if (targets.contains(key)) {

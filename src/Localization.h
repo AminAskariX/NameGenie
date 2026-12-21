@@ -4,7 +4,7 @@
 #include <QHash>
 
 namespace ng {
-inline bool &persian() { static bool value = false; return value; }
+inline bool &persian() { static thread_local bool value = false; return value; }
 inline QString text(const char *en, const char *fa) {
     return QString::fromUtf8(persian() ? fa : en);
 }

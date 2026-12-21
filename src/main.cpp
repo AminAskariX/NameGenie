@@ -7,7 +7,14 @@
 #include <QCheckBox>
 #include <QSpinBox>
 #include <QComboBox>
-#include <QTableWidget>
+#include <QTableView>
+#include <QAbstractTableModel>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QThread>
+#include <atomic>
 #include <QHeaderView>
 #include <QSplitter>
 #include <QScrollArea>
@@ -66,6 +73,62 @@
 
 using ng::text;
 
+// The view requests only visible cells. No heap allocation or icon lookup per row.
+class PreviewModel final : public QAbstractTableModel {
+public:
+    explicit PreviewModel(QObject *parent=nullptr) : QAbstractTableModel(parent) {}
+    int rowCount(const QModelIndex &parent=QModelIndex()) const override { return parent.isValid()?0:int(rows.size()); }
+    int columnCount(const QModelIndex &parent=QModelIndex()) const override { return parent.isValid()?0:3; }
+    QVariant headerData(int section,Qt::Orientation orientation,int role=Qt::DisplayRole) const override {
+        if (orientation!=Qt::Horizontal || role!=Qt::DisplayRole) return {};
+        switch(section) {
+        case 0:return text("Original name","نام اصلی");
+        case 1:return text("Proposed name","نام پیشنهادی");
+        case 2:return text("Type","نوع");
+        default:return {};
+        }
+    }
+    QVariant data(const QModelIndex &index,int role=Qt::DisplayRole) const override {
+        if (!index.isValid() || index.row()<0 || index.row()>=rows.size() || index.column()<0 || index.column()>2) return {};
+        const auto &row=rows.at(index.row());
+        if (role==Qt::DisplayRole || role==Qt::ToolTipRole) {
+            if (index.column()==0) return row.name;
+            if (index.column()==1) return valid?targets.value(row.name,row.name):QStringLiteral("—");
+            return row.directory?text("Folder","پوشه"):text("File","فایل");
+        }
+        if (role==Qt::FontRole && index.column()==1 && valid && targets.contains(row.name)) {
+            QFont font=QApplication::font(); font.setBold(true); return QVariant::fromValue(font);
+        }
+        if (role==Qt::TextAlignmentRole) return int(Qt::AlignLeading | Qt::AlignVCenter);
+        return {};
+    }
+    void setSnapshot(const QVector<FileRenamer::Entry> &entries,const QVector<QPair<QString,QString>> &changes,bool isValid) {
+        QHash<QString,QString> nextTargets; nextTargets.reserve(changes.size());
+        for (const auto &pair:changes) nextTargets.insert(pair.first,pair.second);
+        if (rows==entries) {
+            if (valid==isValid && targets==nextTargets) return;
+            targets=std::move(nextTargets); valid=isValid;
+            if (!rows.isEmpty()) emit dataChanged(index(0,1),index(rows.size()-1,2));
+        } else {
+            beginResetModel();
+            rows=entries; targets=std::move(nextTargets); valid=isValid;
+            endResetModel();
+        }
+    }
+    void translate() {
+        emit headerDataChanged(Qt::Horizontal,0,2);
+        if (!rows.isEmpty()) emit dataChanged(index(0,2),index(rows.size()-1,2));
+    }
+private:
+    QVector<FileRenamer::Entry> rows;
+    QHash<QString,QString> targets;
+    bool valid=false;
+};
+struct PreviewWork {
+    quint64 generation=0;
+    FileRenamer::PreviewResult result;
+};
+
 static void setAppearance(QApplication &app, bool dark) {
     const QColor bg(dark ? "#151A1D" : "#F3F5F5");
     const QColor surface(dark ? "#20272B" : "#FFFFFF");
@@ -119,9 +182,9 @@ static void setAppearance(QApplication &app, bool dark) {
         "QMenu::item { padding: 7px 14px; }"
         "QMenu::item:selected { background: %8; color: %4; }"
         "QPushButton:disabled, QToolButton:disabled, QPushButton#primary:disabled { background: %1; color: %5; border-color: %3; }"
-        "QTableWidget { gridline-color: %3; border: 1px solid %3; background: %2; alternate-background-color: %1; }"
+        "QTableView { gridline-color: %3; border: 1px solid %3; background: %2; alternate-background-color: %1; }"
         "QHeaderView::section { border: 0; border-bottom: 1px solid %3; padding: 9px; background: %1; color: %4; font-weight: 650; }"
-        "QTableWidget::item { padding: 6px; }"
+        "QTableView::item { padding: 6px; }"
         "QScrollBar:vertical { width: 10px; background: %1; }"
         "QScrollBar::handle:vertical { background: %3; min-height: 30px; border-radius: 4px; }"
         "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
@@ -168,7 +231,7 @@ int main(int argc, char *argv[]) {
     ng::WidgetTranslator translator;
     if (ng::persian()) app.installTranslator(&translator);
     app.setLayoutDirection(ng::persian() ? Qt::RightToLeft : Qt::LeftToRight);
-    QString version = QStringLiteral("0.3.1");
+    QString version = QStringLiteral("0.3.2");
     QFile versionFile(QDir(app.applicationDirPath()).filePath("release-version.txt"));
     if (versionFile.open(QIODevice::ReadOnly)) {
         const auto candidate = QString::fromUtf8(versionFile.read(64)).trimmed();
@@ -434,7 +497,9 @@ int main(int argc, char *argv[]) {
     previewHeader->addWidget(previewHeading, 1);
     previewHeader->addWidget(count);
     rightLayout->addLayout(previewHeader);
-    auto *table = new QTableWidget(0, 3);
+    auto *table = new QTableView;
+    auto *previewModel = new PreviewModel(table);
+    table->setModel(previewModel);
     table->setAlternatingRowColors(true);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -443,7 +508,9 @@ int main(int argc, char *argv[]) {
     table->verticalHeader()->setDefaultSectionSize(36);
     table->setShowGrid(false);
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    table->horizontalHeader()->setSectionResizeMode(2,QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(2,QHeaderView::Fixed);
+    table->setColumnWidth(2,100);
+    table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     table->horizontalHeader()->setSectionsClickable(false);
     table->setWordWrap(false);
     table->setSortingEnabled(false);
@@ -486,12 +553,25 @@ int main(int argc, char *argv[]) {
     QVector<FileRenamer::Entry> displayed;
     QString previewError;
     bool stale = false;
+    bool completed = false;
+    bool workerActive=false, pending=false, incomplete=false;
+    quint64 generation=0;
+    std::shared_ptr<std::atomic_bool> previewCancel;
+    QFutureWatcher<PreviewWork> previewWatcher;
+    struct StopPreviewOnExit {
+        QFutureWatcher<PreviewWork> &watcher;
+        std::shared_ptr<std::atomic_bool> &cancel;
+        ~StopPreviewOnExit() {
+            if (cancel) cancel->store(true,std::memory_order_relaxed);
+            if (watcher.isRunning()) watcher.waitForFinished();
+        }
+    } stopPreview{previewWatcher,previewCancel};
+    std::function<void()> launchPreview;
     std::function<void()> rebuildPreview;
     QTimer previewTimer;
     previewTimer.setSingleShot(true);
-    previewTimer.setInterval(180);
-    QObject::connect(&previewTimer, &QTimer::timeout, &window, [&]() { if (rebuildPreview) rebuildPreview(); });
-    bool completed = false;
+    previewTimer.setInterval(220);
+    QObject::connect(&previewTimer, &QTimer::timeout, &window, [&]() { if (launchPreview) launchPreview(); });
     auto refreshPresets = [&]() {
         const QString wanted = presetCombo->currentData().toString().isEmpty() ?
             prefs.value("lastPreset").toString() : presetCombo->currentData().toString();
@@ -516,16 +596,18 @@ int main(int argc, char *argv[]) {
             text("Scope: %1 selected items only", "دامنه: فقط %1 مورد انتخاب‌شده").arg(selectedNames.size()));
         allFiles->setEnabled(hasFolder && !selectedNames.isEmpty());
         previewButton->setEnabled(hasFolder);
-        apply->setEnabled(hasFolder && !preview.isEmpty() && !stale);
-        undo->setEnabled(hasFolder && renamer->canUndo());
-        redo->setEnabled(hasFolder && renamer->canRedo());
+        apply->setEnabled(hasFolder && !preview.isEmpty() && !stale && !incomplete && previewError.isEmpty());
+        undo->setEnabled(hasFolder && !stale && renamer->canUndo());
+        redo->setEnabled(hasFolder && !stale && renamer->canRedo());
         history->setEnabled(hasFolder);
         importHistory->setEnabled(hasFolder);
         inspectRecovery->setEnabled(hasFolder);
         recover->setEnabled(hasFolder);
         exportHistory->setEnabled(hasFolder && (renamer->canUndo() || renamer->canRedo()));
         const QLocale locale(ng::persian() ? QLocale::Persian : QLocale::English);
-        count->setText(text("%1 items · %2 changes", "%1 مورد · %2 تغییر").arg(locale.toString(displayed.size()),locale.toString(preview.size())));
+        count->setText(incomplete ?
+            text("%1 shown · partial", "%1 مورد نمایش داده شده · ناقص").arg(locale.toString(displayed.size())) :
+            text("%1 items · %2 changes", "%1 مورد · %2 تغییر").arg(locale.toString(displayed.size()),locale.toString(preview.size())));
         if (!hasFolder) status->setText(text("Choose a folder to begin.", "برای شروع یک پوشه انتخاب کنید."));
         else if (stale) status->setText(text("Refreshing preview…", "در حال به‌روزرسانی پیش‌نمایش…"));
         else if (!previewError.isEmpty()) status->setText(previewError);
@@ -533,14 +615,19 @@ int main(int argc, char *argv[]) {
         else if (!preview.isEmpty()) status->setText(text("Review the proposed names before applying.", "پیش از اجرا نام‌های پیشنهادی را بررسی کنید."));
         else status->setText(text("No name changes yet. Choose naming rules to see the result.", "هنوز تغییری در نام‌ها نیست؛ قوانین را تنظیم کنید."));
     };
-    auto invalidate = [&]() {
-        stale = bool(renamer);
-        completed = false;
-        preview.clear();
-        previewError.clear();
+    auto requestPreview = [&](bool immediate) {
+        if (!renamer) return;
+        ++generation;
+        if (previewCancel) previewCancel->store(true,std::memory_order_relaxed);
+        stale=true; pending=true; incomplete=false;
+        preview.clear(); previewError.clear();
+        // Keep the inventory accessible, but do not show outdated proposed names.
+        previewModel->setSnapshot(displayed,{},false);
         refreshState();
-        if (renamer) previewTimer.start();
+        if (immediate) { previewTimer.stop(); if (launchPreview) launchPreview(); }
+        else previewTimer.start();
     };
+    auto invalidate = [&]() { completed=false; requestPreview(false); };
     auto translateUi = [&]() {
         window.setWindowTitle(text("NameGenie — Batch rename", "NameGenie — تغییر نام گروهی"));
         description->setText(text("Batch file renaming · v", "تغییر نام گروهی فایل‌ها · نسخه ") + version);
@@ -614,7 +701,7 @@ int main(int argc, char *argv[]) {
         reset->setText(text("Reset", "پاک‌سازی"));
         previewButton->setText(text("Refresh preview", "تازه‌سازی پیش‌نمایش"));
         previewHeading->setText(text("Contents & preview", "محتویات و پیش‌نمایش"));
-        table->setHorizontalHeaderLabels({text("Original name", "نام اصلی"), text("Proposed name", "نام پیشنهادی"),text("Type","نوع")});
+        previewModel->translate();
         previewHint->setText(text("The selected parent folder is never renamed. Hidden and linked items are excluded. Review changes before confirming.",
             "خود پوشه انتخاب‌شده تغییر نام نمی‌یابد. موارد پنهان و پیوندی مستثنا هستند. تغییرات را پیش از تأیید بررسی کنید."));
         undo->setText(text("Undo", "بازگردانی"));
@@ -772,17 +859,19 @@ int main(int argc, char *argv[]) {
     if (!smokeTest && autoUpdate->isChecked()) QTimer::singleShot(1800, &window, runCheck);
 
 
-    auto configure = [&]() {
-        renamer->setSelectedFiles(selectedNames);
-        renamer->setScope(static_cast<FileRenamer::Scope>(scope->currentData().toInt()));
-        renamer->setFolderRules(fp->text(),fs->text(),ff->text(),fr->text(),fRegex->isChecked(),fw->text(),
-                                fStart->value(),fPadding->value(),fNormalize->isChecked(),fNumbered->isChecked());
-        renamer->setPrefix(prefix->text());
-        renamer->setSuffix(suffix->text());
-        renamer->setNumbering(order->currentData().toBool());
-        renamer->setAdvanced(search->text(), replacement->text(), regex->isChecked(), filter->text(),
-                             start->value(), padding->value(), normalize->isChecked(), numbered->isChecked());
+    auto configure = [&](FileRenamer &engine) {
+        engine.setSelectedFiles(selectedNames);
+        engine.setScope(static_cast<FileRenamer::Scope>(scope->currentData().toInt()));
+        engine.setFolderRules(fp->text(),fs->text(),ff->text(),fr->text(),fRegex->isChecked(),fw->text(),
+                              fStart->value(),fPadding->value(),fNormalize->isChecked(),fNumbered->isChecked());
+        engine.setPrefix(prefix->text());
+        engine.setSuffix(suffix->text());
+        engine.setNumbering(order->currentData().toBool());
+        engine.setAdvanced(search->text(), replacement->text(), regex->isChecked(), filter->text(),
+                           start->value(), padding->value(), normalize->isChecked(), numbered->isChecked());
     };
+    // Bound the amount of text expanded by replacement rules on pathological input.
+    for (auto *edit:{prefix,suffix,search,replacement,filter,fp,fs,ff,fr,fw}) edit->setMaxLength(4096);
     for (auto *edit : {prefix,suffix,search,replacement,filter,fp,fs,ff,fr,fw})
         QObject::connect(edit, &QLineEdit::textChanged, &window, invalidate);
     for (auto *check : {regex,normalize,numbered,fRegex,fNormalize,fNumbered})
@@ -802,7 +891,7 @@ int main(int argc, char *argv[]) {
         if (mode==FileRenamer::Scope::Folders) rulesTabs->setCurrentIndex(1);
     };
     QObject::connect(scope,&QComboBox::currentIndexChanged,&window,[&](int) {
-        refreshScopeTabs(); invalidate(); if (rebuildPreview) rebuildPreview();
+        refreshScopeTabs(); invalidate();
     });
     QObject::connect(reset, &QPushButton::clicked, &window, [&]() {
         for (auto *edit : {prefix,suffix,search,replacement,filter,fp,fs,ff,fr,fw}) edit->clear();
@@ -881,12 +970,17 @@ int main(int argc, char *argv[]) {
         persistPresets(); refreshPresets();
     });
 
-    auto selectFolder = [&](const QString &path) {
+    auto selectFolder = [&](const QString &path,const QStringList &selection=QStringList()) {
         if (path.isEmpty()) return;
         const auto canonical=QDir(path).canonicalPath();
         if (canonical.isEmpty()) return;
         activeFolder = canonical;
-        selectedNames.clear();
+        selectedNames=selection;
+        if (!selection.isEmpty()) {
+            QSignalBlocker block(scope);
+            scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Files)));
+            refreshScopeTabs();
+        }
         renamer.reset(new FileRenamer(activeFolder));
         if (storageReady) renamer->setHistoryCommit([&](const QByteArray &snapshot, QString *error) {
             return store.save(activeFolder, snapshot, error);
@@ -900,7 +994,8 @@ int main(int argc, char *argv[]) {
         }
         folderPath->setText(activeFolder);
         folderPath->setToolTip(activeFolder);
-        preview.clear(); displayed.clear(); previewError.clear(); stale = false; completed = false;
+        preview.clear(); displayed.clear(); previewError.clear(); completed=false; incomplete=false;
+        previewModel->setSnapshot({}, {}, false);
         if (rebuildPreview) rebuildPreview(); else refreshState();
         const QFileInfo journal(QDir(activeFolder).filePath(".namegenie-recovery.json"));
         if (journal.exists() || journal.isSymLink())
@@ -921,7 +1016,8 @@ int main(int argc, char *argv[]) {
         if (paths.isEmpty()) return;
         QString parent;
         QStringList names;
-        bool valid = paths.size() <= 10000;
+        QSet<QString> seen;
+        bool valid = paths.size() <= FileRenamer::BatchLimit;
         for (const auto &path : paths) {
             const QFileInfo f(path);
             const QString dir = f.dir().canonicalPath();
@@ -929,19 +1025,14 @@ int main(int argc, char *argv[]) {
                 valid = false; break;
             }
             parent = dir;
-            if (!names.contains(f.fileName())) names.append(f.fileName());
+            if (!seen.contains(f.fileName())) { seen.insert(f.fileName()); names.append(f.fileName()); }
         }
         if (!valid || names.isEmpty()) {
             QMessageBox::warning(&window,"NameGenie",text("Choose regular files from one folder (maximum 10,000). No files were changed.",
                 "فایل‌های عادی یک پوشه را انتخاب کنید (حداکثر ۱۰٬۰۰۰). هیچ فایلی تغییر نکرد."));
             return;
         }
-        selectFolder(parent);
-        selectedNames = names;
-        scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Files)));
-        renamer->setSelectedFiles(selectedNames);
-        invalidate();
-        if (rebuildPreview) rebuildPreview();
+        selectFolder(parent,names);
     };
     QObject::connect(chooseFiles, &QPushButton::clicked, &window, [&]() {
         selectFilePaths(QFileDialog::getOpenFileNames(&window,text("Select files to rename","انتخاب فایل‌های تغییر نام"),
@@ -950,7 +1041,7 @@ int main(int argc, char *argv[]) {
                  "همه فایل‌ها (*);;تصاویر (*.png *.jpg *.jpeg *.webp *.gif *.bmp);;اسناد (*.pdf *.docx *.txt *.xlsx);;صوت (*.mp3 *.wav *.flac);;ویدیو (*.mp4 *.mkv *.mov)")));
     });
     QObject::connect(allFiles,&QPushButton::clicked,&window,[&]() {
-        selectedNames.clear(); invalidate(); if (rebuildPreview) rebuildPreview();
+        selectedNames.clear(); invalidate();
     });
     QLocalServer ipc(&window);
     if (!smokeTest) {
@@ -984,79 +1075,83 @@ int main(int argc, char *argv[]) {
             });
         }
     }
-    rebuildPreview = [&]() {
-        previewTimer.stop();
-        if (!renamer) return;
-        configure();
-        QString listError;
-        displayed = renamer->matchingEntries(&listError);
-        QString error;
-        preview = completed ? QVector<QPair<QString,QString>>{} : renamer->previewPairs(&error);
-        previewError = listError.isEmpty() ? error : listError;
-        if (previewError == text("No changes are needed.", "هیچ تغییری لازم نیست.")) previewError.clear();
-        QHash<QString,QString> targets;
-        for (const auto &pair : preview) targets.insert(pair.first,pair.second);
-        table->setUpdatesEnabled(false);
-        table->setRowCount(0);
-        table->setRowCount(displayed.size());
-        for (int i=0;i<displayed.size();++i) {
-            const auto &entry=displayed.at(i);
-            const bool changing=targets.contains(entry.name);
-            auto *original=new QTableWidgetItem(entry.name);
-            auto *target=new QTableWidgetItem(previewError.isEmpty()?targets.value(entry.name,entry.name):QStringLiteral("—"));
-            auto *kind=new QTableWidgetItem(entry.directory?text("Folder","پوشه"):text("File","فایل"));
-            original->setIcon(window.style()->standardIcon(entry.directory?QStyle::SP_DirIcon:QStyle::SP_FileIcon));
-            for (auto *item:{original,target,kind}) {
-                item->setToolTip(item->text());
-                item->setTextAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            }
-            if (changing) { QFont font=target->font(); font.setBold(true); target->setFont(font); }
-            table->setItem(i,0,original); table->setItem(i,1,target); table->setItem(i,2,kind);
-        }
-        table->setUpdatesEnabled(true);
-        stale=false;
-        const QFileInfo journal(QDir(activeFolder).filePath(".namegenie-recovery.json"));
-        if (journal.exists() || journal.isSymLink()) {
-            preview.clear();
-            previewError=text("Interrupted operation: inspect and recover before renaming.","عملیات ناقص: پیش از تغییر نام، بازیابی را بررسی کنید.");
-        }
-        refreshState();
+    launchPreview = [&]() {
+        if (!renamer || workerActive || !pending) return;
+        pending=false; workerActive=true;
+        const auto ticket=generation;
+        const auto cancel=std::make_shared<std::atomic_bool>(false);
+        previewCancel=cancel;
+        // Snapshot only rules and paths; never access widgets, SQLite or history from the worker.
+        FileRenamer engine(activeFolder);
+        configure(engine);
+        const bool fa=ng::persian(), inventoryOnly=completed;
+        previewWatcher.setFuture(QtConcurrent::run([engine=std::move(engine),ticket,cancel,fa,inventoryOnly]() {
+            ng::persian()=fa;
+            PreviewWork work; work.generation=ticket;
+            try { work.result=engine.analyze(inventoryOnly,cancel.get()); }
+            catch (...) { work.result.error=text("Could not build the preview. Narrow the filter and try again.","ایجاد پیش‌نمایش ممکن نشد؛ فیلتر را محدود و دوباره تلاش کنید."); }
+            return work;
+        }));
     };
-    QObject::connect(previewButton, &QPushButton::clicked, &window, [&](){completed=false; rebuildPreview();});
+    rebuildPreview = [&]() { requestPreview(true); };
+    QObject::connect(&previewWatcher,&QFutureWatcher<PreviewWork>::finished,&window,[&]() {
+        workerActive=false;
+        const auto work=previewWatcher.result();
+        if (work.generation==generation && !work.result.cancelled) {
+            displayed=work.result.entries;
+            preview=work.result.changes;
+            incomplete=work.result.incomplete;
+            previewError=work.result.error;
+            if (previewError==text("No changes are needed.","هیچ تغییری لازم نیست.")) previewError.clear();
+            const QFileInfo journal(QDir(activeFolder).filePath(".namegenie-recovery.json"));
+            if (journal.exists() || journal.isSymLink())
+                previewError=text("Interrupted operation: inspect and recover before renaming.","عملیات ناقص: پیش از تغییر نام، بازیابی را بررسی کنید.");
+            if (!previewError.isEmpty() || incomplete) preview.clear();
+            previewModel->setSnapshot(displayed,preview,previewError.isEmpty() && !incomplete);
+            stale=false;
+            refreshState();
+        }
+        if (pending && !previewTimer.isActive()) launchPreview();
+    });
+    QObject::connect(&app,&QCoreApplication::aboutToQuit,&window,[&]() {
+        previewTimer.stop(); pending=false;
+        if (previewCancel) previewCancel->store(true,std::memory_order_relaxed);
+    });
+    QObject::connect(previewButton,&QPushButton::clicked,&window,[&](){completed=false; rebuildPreview();});
     table->setContextMenuPolicy(Qt::CustomContextMenu);
-    QObject::connect(table, &QTableWidget::customContextMenuRequested, &window, [&](const QPoint &point) {
+    QObject::connect(table,&QTableView::customContextMenuRequested,&window,[&](const QPoint &point) {
         if (displayed.isEmpty() || !renamer || stale) return;
         QStringList names;
         for (const auto &idx : table->selectionModel()->selectedRows(0))
             if (idx.row() >= 0 && idx.row() < displayed.size()) names.append(displayed.at(idx.row()).name);
         if (names.isEmpty()) return;
+        const auto ticket=generation;
         QMenu menu(&window);
-        auto *only = menu.addAction(text("Preview selected items only","پیش‌نمایش فقط موارد انتخاب‌شده"));
-        if (menu.exec(table->viewport()->mapToGlobal(point)) == only) {
-            selectedNames = names; invalidate(); rebuildPreview();
+        auto *only=menu.addAction(text("Preview selected items only","پیش‌نمایش فقط موارد انتخاب‌شده"));
+        if (menu.exec(table->viewport()->mapToGlobal(point))==only && generation==ticket) {
+            selectedNames=names; completed=false; rebuildPreview();
         }
     });
     auto confirm = [&](const QString &message) {
         return QMessageBox::question(&window, "NameGenie", message, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
     };
     QObject::connect(apply, &QPushButton::clicked, &window, [&]() {
-        if (!renamer || preview.isEmpty() || stale) return;
-        configure();
+        if (!renamer || preview.isEmpty() || stale || incomplete || !previewError.isEmpty()) return;
+        const auto shownEntries=displayed;
+        const auto shownChanges=preview;
+        const auto ticket=generation;
+        if (!confirm(text("Apply the %1 proposed changes?", "%1 تغییر پیشنهادی اجرا شود؟").arg(shownChanges.size()))) return;
+        if (generation!=ticket || stale || !renamer) return;
+        configure(*renamer);
         QString error;
-        if (renamer->matchingEntries() != displayed || renamer->previewPairs(&error) != preview) {
-            invalidate();
-            QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? text("Files or rules changed. Refresh the preview.", "فایل‌ها یا قوانین تغییر کرده‌اند؛ پیش‌نمایش را تازه کنید.") : error);
-            return;
-        }
-        if (!confirm(text("Apply the %1 proposed changes?", "%1 تغییر پیشنهادی اجرا شود؟").arg(preview.size()))) return;
-        if (renamer->matchingEntries() != displayed || renamer->previewPairs(&error) != preview) {
-            invalidate();
-            QMessageBox::warning(&window, "NameGenie", text("Files changed during confirmation. Refresh the preview.", "فایل‌ها هنگام تأیید تغییر کردند؛ پیش‌نمایش را تازه کنید."));
-            return;
-        }
-        const bool ok = renamer->applyChanges(&error);
+        const bool ok=renamer->applyPreview(shownEntries,shownChanges,&error);
         if (!ok) QMessageBox::warning(&window, "NameGenie", error.isEmpty() ? text("Rename failed.", "تغییر نام ناموفق بود.") : error);
-        selectedNames.clear(); completed = ok; rebuildPreview();
+        if (ok && !selectedNames.isEmpty()) {
+            QHash<QString,QString> renamed;
+            for(const auto &pair:shownChanges) renamed.insert(pair.first,pair.second);
+            for(auto &name:selectedNames) name=renamed.value(name,name);
+        }
+        completed=ok; rebuildPreview();
     });
 
     auto replay = [&](bool reverse) {
@@ -1144,31 +1239,81 @@ int main(int argc, char *argv[]) {
         if (!other.open(QIODevice::WriteOnly) || other.write("other") != 5) return 7;
         other.close();
         if (!QDir(fixture).mkdir("Project.v1")) return 7;
+        auto waitPreview=[&](int timeout=30000) {
+            QElapsedTimer elapsed; elapsed.start();
+            while ((stale || workerActive || pending || previewTimer.isActive()) && elapsed.elapsed()<timeout) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents,20);
+                QThread::msleep(2);
+            }
+            return !stale && !workerActive && !pending && !previewTimer.isActive();
+        };
+        auto cell=[&](int row,int col){ return previewModel->index(row,col).data().toString(); };
         selectFolder(fixture);
-        if (table->rowCount()!=3 || apply->isEnabled()) return 12;
+        if (!waitPreview() || previewModel->rowCount()!=3 || apply->isEnabled()) return 12;
         scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Folders)));
-        if (table->rowCount()!=1 || table->item(0,0)->text()!="Project.v1") return 13;
-        fp->setText("archive_"); rebuildPreview();
-        if (table->item(0,1)->text()!="archive_Project.v1" || !apply->isEnabled()) return 14;
+        if (!waitPreview() || previewModel->rowCount()!=1 || cell(0,0)!="Project.v1") return 13;
+        fp->setText("archive_");
+        if (!waitPreview() || cell(0,1)!="archive_Project.v1" || !apply->isEnabled()) return 14;
         fp->clear();
         scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Both)));
         selectFilePaths({file.fileName()});
         numbered->setChecked(false);
         prefix->setText("test_");
         previewButton->click();
-        if (table->rowCount() != 1 || table->item(0,1)->text() != "test_sample.txt" || !apply->isEnabled()) return 8;
-        const int otherLanguage = 1 - language->currentIndex();
+        if (!waitPreview() || previewModel->rowCount()!=1 || cell(0,1)!="test_sample.txt" || !apply->isEnabled()) return 8;
+        const int otherLanguage=1-language->currentIndex();
         language->setCurrentIndex(otherLanguage);
-        if (window.layoutDirection() != (otherLanguage == 1 ? Qt::RightToLeft : Qt::LeftToRight) ||
-            table->horizontalHeaderItem(0)->text() != text("Original name", "نام اصلی") ||
-            table->rowCount() != 1 || !apply->isEnabled()) return 9;
-        theme->setCurrentIndex(1 - theme->currentIndex());
+        if (!waitPreview() || window.layoutDirection()!=(otherLanguage==1?Qt::RightToLeft:Qt::LeftToRight) ||
+            previewModel->headerData(0,Qt::Horizontal).toString()!=text("Original name","نام اصلی") ||
+            previewModel->rowCount()!=1 || !apply->isEnabled()) return 9;
+        theme->setCurrentIndex(1-theme->currentIndex());
         prefix->setText("changed_");
-        if (table->rowCount() != 1 || apply->isEnabled()) return 10;
-        rebuildPreview();
-        if (table->item(0,1)->text()!="changed_sample.txt" || !apply->isEnabled()) return 15;
+        if (previewModel->rowCount()!=1 || apply->isEnabled()) return 10;
+        if (!waitPreview() || cell(0,1)!="changed_sample.txt" || !apply->isEnabled()) return 15;
         if (layout->contentsMargins().left()!=layout->contentsMargins().right() ||
             ruleLayout->contentsMargins().left()!=ruleLayout->contentsMargins().right()) return 16;
+
+        // Stress the real GUI and debounce timer, not just engine methods.
+        const auto large=QDir(dataDir).filePath("large");
+        if (!QDir().mkpath(large)) return 17;
+        QDir big(large);
+        for (int i=0;i<1200;++i) {
+            QFile f(big.filePath(QString("item_%1.txt").arg(i,4,10,QChar('0'))));
+            if (!f.open(QIODevice::WriteOnly)) return 17;
+        }
+        for (int i=0;i<400;++i)
+            if (!big.mkdir(QString("folder_%1").arg(i,4,10,QChar('0')))) return 17;
+        reset->click();
+        scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Both)));
+        selectFolder(large);
+        // Immediately mutate every naming input while the first scan is outstanding.
+        for (int i=0;i<25;++i) {
+            prefix->setText(QString("p%1_").arg(i)); suffix->setText("_x");
+            search->setText("item"); replacement->setText("entry"); filter->setText("*.txt");
+            fp->setText(QString("d%1_").arg(i)); fs->setText("_z");
+            ff->setText("folder"); fr->setText("group"); fw->setText("folder*");
+            QCoreApplication::processEvents(QEventLoop::AllEvents,5);
+            if (apply->isEnabled()) return 18;
+        }
+        prefix->setText("final_"); fp->setText("dir_");
+        if (!waitPreview() || previewModel->rowCount()!=1600 || preview.size()!=1600 || !apply->isEnabled()) return 19;
+        if (cell(0,0)!="folder_0000" || cell(0,1)!="dir_group_0000_z" ||
+            cell(400,1)!="final_entry_0000_x.txt") return 20;
+        // Invalid rule and scope changes must clear Apply without crashing.
+        regex->setChecked(true); search->setText("[");
+        if (!waitPreview() || apply->isEnabled() || previewModel->rowCount()!=1600 || previewError.isEmpty()) return 21;
+        regex->setChecked(false); search->setText("item");
+        scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Folders)));
+        if (!waitPreview() || previewModel->rowCount()!=400 || !apply->isEnabled()) return 22;
+        // Start a large scan, then switch away. Old generations may not overwrite the new folder.
+        scope->setCurrentIndex(scope->findData(int(FileRenamer::Scope::Both)));
+        previewButton->click();
+        selectFilePaths({file.fileName()});
+        reset->click(); prefix->setText("latest_"); filter->clear();
+        if (!waitPreview() || previewModel->rowCount()!=1 || cell(0,0)!="sample.txt" ||
+            cell(0,1)!="latest_sample.txt" || !apply->isEnabled()) return 23;
+        // No actual file names are changed by browsing, typing, or previewing.
+        if (!big.exists("item_0000.txt") || !big.exists("folder_0000") || !QFileInfo::exists(file.fileName())) return 24;
         QTimer::singleShot(500, &app, &QApplication::quit);
     }
     return app.exec();
