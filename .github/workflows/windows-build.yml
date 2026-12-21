@@ -46,7 +46,7 @@ jobs:
             if (Test-Path test-results.txt) { Get-Content test-results.txt }
             if ($proc.ExitCode -ne 0 -or !(Test-Path test-results.txt)) { throw 'Regression tests failed or produced no report' }
             $report = Get-Content test-results.txt -Raw
-            if ($report -notmatch 'Totals: (\d+) passed, 0 failed, 0 skipped' -or [int]$Matches[1] -lt 29) { throw 'Regression test report incomplete' }
+            if ($report -notmatch 'Totals: (\d+) passed, 0 failed, 0 skipped' -or [int]$Matches[1] -lt 33) { throw 'Regression test report incomplete' }
           } finally { Pop-Location }
       - name: Build portable package
         shell: pwsh

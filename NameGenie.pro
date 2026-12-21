@@ -1,4 +1,4 @@
-QT += core sql gui widgets network
+QT += core sql gui widgets network concurrent
 CONFIG += c++17
 TARGET = NameGenie
 TEMPLATE = app

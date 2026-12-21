@@ -446,6 +446,86 @@ private slots:
         QVERIFY(!r.applyChanges(&error));
         QVERIFY(dir.exists("Project/.namegenie-recovery.json"));
     }
+    void analyzeSingleSnapshotAndInvalidRules() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("one.txt")));
+        QVERIFY(create(dir.filePath("two.txt")));
+        QVERIFY(dir.mkdir("Project"));
+        FileRenamer r(tmp.path());
+        r.setScope(FileRenamer::Scope::Both);
+        r.setPrefix("hello_");
+        r.setAdvanced("", "", false, "*.txt", 1, 2, false, false);
+        r.setFolderRules("folder_", "", "", "", false, "*", 1, 2, false, false);
+        auto result=r.analyze();
+        QCOMPARE(result.entries.size(),3);
+        QCOMPARE(result.changes.size(),3);
+        QVERIFY(result.error.isEmpty() && !result.incomplete && !result.cancelled);
+        r.setAdvanced("[", "", true, "*.txt", 1, 2, false, false);
+        result=r.analyze();
+        QCOMPARE(result.entries.size(),3);
+        QVERIFY(result.changes.isEmpty() && !result.error.isEmpty());
+        QVERIFY(dir.exists("one.txt") && dir.exists("Project"));
+    }
+    void previewRejectsChangedInventory() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(create(dir.filePath("one.txt")));
+        FileRenamer r(tmp.path());
+        r.setPrefix("new_");
+        r.setAdvanced("", "", false, "*.txt", 1, 2, false, false);
+        const auto shown=r.analyze();
+        QVERIFY(shown.error.isEmpty());
+        QVERIFY(create(dir.filePath("two.txt")));
+        QString error;
+        QVERIFY(!r.applyPreview(shown.entries,shown.changes,&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(dir.exists("one.txt") && dir.exists("two.txt"));
+        QVERIFY(!dir.exists("new_one.txt") && !dir.exists(".namegenie-recovery.json"));
+        const auto fresh=r.analyze();
+        QVERIFY2(r.applyPreview(fresh.entries,fresh.changes,&error),qPrintable(error));
+        QVERIFY(dir.exists("new_one.txt") && dir.exists("new_two.txt"));
+    }
+    void cancelledPreviewDoesNotGeneratePlan() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(create(QDir(tmp.path()).filePath("one.txt")));
+        FileRenamer r(tmp.path());
+        std::atomic_bool cancel{true};
+        const auto result=r.analyze(false,&cancel);
+        QVERIFY(result.cancelled);
+        QVERIFY(result.changes.isEmpty());
+        QVERIFY(QDir(tmp.path()).exists("one.txt"));
+    }
+    void oversizedFolderIsPartialAndNeverApplied() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        for (int i=0;i<FileRenamer::BatchLimit+1;++i) {
+            QFile f(dir.filePath(QString("item_%1.txt").arg(i,5,10,QChar('0'))));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        FileRenamer r(tmp.path());
+        r.setPrefix("new_");
+        r.setAdvanced("", "", false, "*.txt", 1, 2, false, false);
+        const auto result=r.analyze();
+        QVERIFY(result.incomplete && !result.error.isEmpty());
+        QCOMPARE(result.entries.size(),FileRenamer::BatchLimit);
+        QVERIFY(result.changes.isEmpty());
+        QString error;
+        QVERIFY(!r.applyChanges(&error));
+        QVERIFY(!dir.exists("new_item_00000.txt"));
+        r.setSelectedFiles({"item_00000.txt","item_00001.txt"});
+        const auto selected=r.analyze();
+        QVERIFY2(selected.error.isEmpty(),qPrintable(selected.error));
+        QCOMPARE(selected.entries.size(),2);
+        QCOMPARE(selected.changes.size(),2);
+        QVERIFY2(r.applyPreview(selected.entries,selected.changes,&error),qPrintable(error));
+        QVERIFY(dir.exists("new_item_00000.txt")&&dir.exists("new_item_00001.txt"));
+        QVERIFY(dir.exists("item_00002.txt"));
+    }
     void validateNamingTemplates() {
         QJsonObject p{{"name","Photos"},{"prefix","IMG_"},{"suffix",""},{"search",""},{"replacement",""},
             {"filter","*.jpg"},{"regex",false},{"normalize",false},{"numbered",true},{"ascending",true},{"start",1},{"digits",3}};

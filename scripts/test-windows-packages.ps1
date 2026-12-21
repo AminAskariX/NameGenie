@@ -9,7 +9,7 @@ $oldQtPluginPath = $env:QT_PLUGIN_PATH
 $oldQpaPlatformPluginPath = $env:QT_QPA_PLATFORM_PLUGIN_PATH
 function Invoke-CheckedProcess([string]$File, [string[]]$Arguments, [string]$Directory) {
     $p = Start-Process -FilePath $File -ArgumentList $Arguments -WorkingDirectory $Directory -PassThru
-    if (!$p.WaitForExit(90000)) {
+    if (!$p.WaitForExit(180000)) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         throw "Process timed out: $File"
     }
@@ -42,7 +42,7 @@ try {
     if (Test-Path (Join-Path $installed 'NameGenie.exe')) { throw 'Executable was not uninstalled' }
     if (Test-Path $shortcut) { throw 'Explorer shortcut was not removed' }
     }
-    Write-Host 'English and Persian portable and installed launches, language handoff, RTL/LTR switching, theme switching, preview and SQLite checks, and uninstall succeeded.'
+    Write-Host 'English and Persian portable and installed launches, language handoff, RTL/LTR switching, theme switching, preview, 1,600-item rapid-edit and folder-switch stress tests, SQLite checks, and uninstall succeeded.'
 } finally {
     $env:PATH = $oldPath
     $env:QT_PLUGIN_PATH = $oldQtPluginPath

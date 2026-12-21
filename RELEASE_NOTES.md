@@ -1,25 +1,25 @@
-# NameGenie v0.3.1 — Folder workflows and live preview
+# NameGenie v0.3.2 — Preview stability and large folders
 
 ## English
 
-- Fixed folder selection: use the native Windows directory dialog and quick places for Desktop, Downloads, Documents, Pictures, Music, Videos and Home. The separate file picker has working type filters.
-- Show matching files and folders immediately, including unchanged names; live preview refreshes after rule edits and disables Apply while stale or invalid.
-- Independent file and folder rule tabs: prefixes, suffixes, find/replace, wildcard filters, Persian normalization and sequence numbering. Filter Files + folders, Files only, or Folders only.
-- Rename direct child folders without renaming their contents or the selected parent. Preserve dotted folder names, verify filesystem object identities, use the existing journal, and support mixed-batch undo/redo.
-- Improve mirrored margins, form layouts, tab controls, dropdown arrows, menu and button states in English/Persian and light/dark.
-- Extend automated tests for inventory, folder selection, collisions, mixed operations, history, interrupted recovery and child-journal protection; package checks verify the immediate preview and scope transitions.
+- Move inventory and preview planning off the GUI thread, with cancellation, debounce, a single active worker, and generation checks so outdated results cannot replace the latest selection.
+- Replace per-cell table widgets and per-row icon lookups with a lightweight virtual table model and fixed type column.
+- Stream directory entries once per preview, compile wildcards once, and reuse the same inventory for collision checks and naming proposals.
+- For over 10,000 matches, show a partial inventory with an explicit warning; do not permit partial execution. Cap overall scans at 250,000 entries.
+- Revalidate the complete displayed entry list and exact proposed names immediately before committing a rename. Keep file selection across successful renamed entries.
+- Extend Windows package smoke tests with a 1,600-entry mixed folder, actual debounced typing, invalid regex, scope changes and rapid folder switching; add a real over-limit fixture to engine tests.
 
-Folder rename is nonrecursive; reparse points, hidden entries, protected special folders and directories containing a direct unfinished journal are excluded or rejected. Case-only and overlapping renames are unsupported. Folder identities are not content hashes. Manual visual verification of the native dialog and upgrade on Windows 11 remains recommended. The installer remains unsigned.
+The rename/undo operation itself remains synchronous and may take time while hashing large files. The installer is unsigned. Manual Windows 10/11 verification and exact reproduction of the customer's original crash require their environment or diagnostic logs.
 
 ## فارسی
 
-- اصلاح انتخاب پوشه با پنجره بومی ویندوز و مسیرهای سریع دسکتاپ، دانلودها، اسناد و پوشه‌های رایج؛ فیلترهای کاربردی در پنجره انتخاب فایل.
-- نمایش فوری محتوای مستقیم پوشه، حتی بدون تغییر نام، و به‌روزرسانی خودکار پیش‌نمایش بعد از تنظیم قوانین.
-- فیلتر نمایش فایل‌ها، پوشه‌ها یا هر دو؛ زبانه و قواعد مستقل فایل و پوشه برای پیشوند، پسوند، جست‌وجو، فیلتر، اصلاح نویسه و شماره‌گذاری.
-- تغییر نام پوشه‌های داخلی مستقیم بدون تغییر محتوای آن‌ها یا پوشه انتخاب‌شده، حفظ نقطه در نام پوشه و پشتیبانی از Undo/Redo و گزارش بازیابی.
-- بهبود حاشیه‌های دوطرفه، فرم‌ها، دکمه‌ها، لیست‌های بازشونده و زبانه‌ها در فارسی و انگلیسی.
-- گسترش تست‌های خودکار برای نمایش محتوا، عملیات ترکیبی، تداخل نام، تاریخچه، بازیابی و محافظت گزارش ناقص.
+- انتقال اسکن و پیش‌نمایش به پردازش پس‌زمینه، لغو درخواست قبلی، تأخیر کوتاه پس از تایپ و نمایش فقط جدیدترین نتیجه.
+- جایگزینی جدول سلولی سنگین با مدل سبک؛ حذف ساخت آیتم و آیکون مجزا برای هر ردیف.
+- اسکن پیوسته یک‌مرحله‌ای، کامپایل یک‌باره فیلترهای wildcard و استفاده از فهرست واحد برای بررسی تداخل و نام پیشنهادی.
+- نمایش فهرست ناقص با هشدار برای بیش از ۱۰٬۰۰۰ مورد مطابق و غیرفعال‌بودن اجرا؛ سقف اسکن ۲۵۰٬۰۰۰ مورد.
+- اعتبارسنجی مجدد فهرست و نام‌های پیشنهادی پیش از اجرا؛ حفظ محدوده انتخابی پس از تغییر نام موفق.
+- گسترش آزمون‌های ویندوز با ۱۶۰۰ آیتم ترکیبی، تایپ پی‌درپی، Regex نامعتبر، تغییر نوع و تعویض سریع پوشه و آزمون عبور از سقف ایمن عملیات.
 
-پردازش بازگشتی انجام نمی‌شود؛ موارد پنهان، پیوندی و پوشه‌های خاص محافظت می‌شوند. تغییر صرفاً بزرگی و کوچکی حروف و نام‌های هم‌پوشان مجاز نیست. شناسه پوشه جایگزین هش محتوای آن نیست. بررسی دستی ظاهر و نصب/به‌روزرسانی روی ویندوز ۱۱ همچنان توصیه می‌شود. نصب‌کننده بدون امضای دیجیتال است.
+اجرای واقعی تغییر نام و هش فایل‌های بزرگ ممکن است زمان‌بر باشد. نصب‌کننده فاقد امضای دیجیتال است. بازتولید دقیق کرش گزارش‌شده در محیط کاربر و بررسی دستی ویندوز ۱۰/۱۱ به‌صورت مستقل باقی می‌ماند.
 
 **PERSIAN ROOTS. DIGITAL FUTURE. — ریشه‌های ایرانی، آینده دیجیتال.**
